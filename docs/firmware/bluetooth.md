@@ -91,8 +91,8 @@ not a stored constant). The three list getters have these implementations:
 | `Bt_DeviceInfo_GetLastConnectedId` | `0x032f3070` | `fn 0x032f296c` | last-connected id (reconnect policy) |
 | `Bt_DeviceInfo_GetSelectedDeviceId` | `0x032f30d4` | — | selected id |
 
-**Paired capacity — six devices.** `fn 0x032f1330` at `0x032f1350` executes
-`mov #5,r3` then `cmp/hi r2,r3` (loop for `r2 = 0..5`, six iterations); the
+**Paired capacity — five devices.** `fn 0x032f1330` at `0x032f1350` executes
+`mov #5,r3` then `cmp/hi r2,r3` (loop for `r2 = 0..4`, five iterations); the
 body at `0x032f1358`–`0x032f1364` shifts `1 << r2` and ANDs it with a 32-bit
 word at the device block. The insert helper `fn 0x032f1384` at `0x032f13b0`
 loads `mov.w @(…),r7 ; [0x032f146c]=0x021c` and applies the same bounded
@@ -123,11 +123,11 @@ object slots 66/87/88/89 (`mov #66,r3; shll2 r3` at `0x03266552`,
 ## 5. Verdict: why two phones work badly
 
 **`policy in code`** (VERIFIED). The paired-device capacity is a code
-immediate in our own `BT_DB.dll` (`mov #5` at `0x032f1350`, six slots) and the
+immediate in our own `BT_DB.dll` (`mov #5` at `0x032f1350`, five slots) and the
 active connection is a single id chosen by last-connected/selected id in our
 `BT_DB`/`BT_ENG`. No HCI error from the radio module was found that would make
 this a `module firmware` limit, so the patch idea is **not closed**: changing
-the six-slot bound or the reconnect selection would be a code/data patch in
+the five-slot bound or the reconnect selection would be a code/data patch in
 our modules. The real-world symptom is plausibly a second phone displacing
 the first on reconnect with a small paired table (HYPOTHESIS — not tested on
 hardware). What the radio's own firmware enforces beyond this is UNKNOWN and
@@ -137,7 +137,7 @@ out of scope.
 
 | Item | VA (EU2011) | Change type |
 | --- | --- | --- |
-| Paired-device capacity (`mov #5`, six slots) | `0x032f1350` (BT_DB sec0) | code/data patch in our module |
+| Paired-device capacity (`mov #5`, five slots) | `0x032f1350` (BT_DB sec0) | code/data patch in our module |
 | Paired-list insert bound (`mov.w 0x021c` mask) | `0x032f13b0` (BT_DB sec0) | code/data patch |
 | Single active device (scalar `GetCurrentConnectedId`) | `0x032f3044` / `0x032f2904` | code change (data model) |
 | Reconnect choice (last-connected/selected id) | `0x032f296c`, BT_ENG `fn 0x0325fdc4` | policy change in code |
@@ -166,7 +166,7 @@ Sizes from `cerom.py modules` on `archive/us256.img`, `archive/eu2014-256.img`,
 `BT_FW.dll` and `BtUpdate.exe` are the same size in all four builds, so the
 wire/firmware layer is unchanged. The stack above changed from 2011 to 2014
 (`BT_MGR`, `BT_DB`, `BT_ENG`, `PhoneBTA`, `PhoneCC`) and again slightly in 2016
-(`PhoneCC`, `BtAudioCC`); whether the six-slot constant itself changed needs a
+(`PhoneCC`, `BtAudioCC`); whether the five-slot constant itself changed needs a
 separate disassembly of EU2014 `BT_DB.dll` (follow-up). US2011 is close to
 EU2011 except for a smaller `BT_ENG.dll`.
 

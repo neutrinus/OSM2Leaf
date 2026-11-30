@@ -171,6 +171,7 @@ def parse_inter(text: str, card: str) -> dict[str, Any]:
 FRWAY_BYTES = re.compile(
     r"^bytes: (\d+) of (\d+) explained \(([\d.]+)%\)", re.M
 )
+FRWAY_REC = re.compile(r"^records: (\d+) ", re.M)
 FRWAY_PRESENT = re.compile(r"^shards present: (\d+) of (\d+)", re.M)
 
 
@@ -183,7 +184,7 @@ def parse_frway(text: str) -> dict[str, Any]:
     explained, size = int(m.group(1)), int(m.group(2))
     return {
         "shards": shards,
-        "records": 0,  # frway prints record counts per shard, not one total here
+        "records": int(FRWAY_REC.search(text).group(1)) if FRWAY_REC.search(text) else 0,
         "size": size,
         "explained": explained,
         "pct": float(m.group(3)),
@@ -212,7 +213,7 @@ def parse_icadm(text: str) -> dict[str, Any]:
 
 
 ZIPFR_EXPL = re.compile(r"^  bytes explained (\d+)/(\d+) = ([\d.]+) %", re.M)
-ZIPFR_REC = re.compile(r"^  records (\d+) x (\d+) B", re.M)
+ZIPFR_REC = re.compile(r"^  records\s+(\d+) x (\d+) B", re.M)
 
 
 def parse_zipfr(text: str) -> dict[str, Any]:
@@ -277,6 +278,11 @@ def run_one(decoder: str, root: Path, card: str, json_dir: Path | None) -> dict[
         stats = parse_inter(out, card) if decoder == "inter" else parser(out)
     except ValueError as exc:
         return {"decoder": decoder, "status": FAIL, "detail": str(exc)}
+    return classify(decoder, stats)
+
+
+def classify(decoder: str, stats: dict[str, Any]) -> dict[str, Any]:
+    """The verdict policy, separated from process I/O so --selftest can cover it."""
     zeros = stats.get("zero_explained") or []
     if zeros:
         return {"decoder": decoder, "status": FAIL,
@@ -420,6 +426,11 @@ def selftest() -> int:
     zz = parse_zcode(zero)
     check(zz["zero_explained"] == ["ZCODE001"],
           "a present shard with 0 explained is flagged, not absorbed")
+    # D7: exercise the FAIL-policy branch itself, so mutating `if zeros:` to
+    # `if False:` makes this selftest fail loudly (not just the parser list).
+    verdict = classify("zcode", zz)
+    check(verdict["status"] == FAIL,
+          "FAIL policy: a zero-explained present shard yields FAIL verdict")
     # The ABSENT signature is distinct from a zero-explained present shard.
     check(ABSENT_MARKERS["zcode"] not in zero,
           "ABSENT marker is not present in a zero-explained census")
