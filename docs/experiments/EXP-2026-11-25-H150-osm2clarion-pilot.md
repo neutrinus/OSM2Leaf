@@ -76,5 +76,18 @@ python3 tools/ze0_launch.py --card CARD --flash flash-eu.bin --peer panel --peer
 
 ## Follow-ups
 
-- [ ] Drive the car to 51.1079, 17.0385 and zoom in to see the Dolnośląskie roads.
-- [ ] The whole-Poland build is not run here.
+- [x] Roads near Wrocław drawn: see "Addendum 2026-12-01" below.
+- [x] Whole-Poland build: see "Addendum 2026-12-01" below.
+- [ ] Route calculation and guidance on the whole-Poland card in ze0.
+- [ ] Upstream fix for the level-5 parcel overflow (below) instead of the local workaround.
+
+## Addendum 2026-12-01: whole Poland
+
+- **Input:** OSM `poland.osm.pbf` from download.openstreetmap.fr (2.4 GB, SHA-256 prefix f42c6401bf8a056c), osm2clarion profile `poland` area `poland` (relation 49715, cells B48R050R, B48R058R, B50R050R, B50R058R) on the EU 2011 base. The build takes about 2 h 40 min in the sandbox (OSM 20 min, roads 1 h 35 min).
+- **FACT:** the tiles build (level 1: 9,291 parcels, 263,777 nodes; 3,191 turn restrictions written; level 2: 753 parcels).
+- **FACT:** the coarse step fails in osm2clarion `tools/lev_roads.py` `road_block` with `struct.error: 'H' format requires 0 <= number <= 65535`. Level-5 parcel (5, 4) gets 12,963 road shapes (160,384 words): a layer offset is 75,302 dwords, past the 16-bit field. Level 5 takes 222 routes, 24,477 of 58,985 level-4 km.
+- **Workaround (local, not upstream):** drop the highest-class level-5 shapes of an over-full parcel until the road block and the background offsets fit in 16 bits. 4,302 shapes dropped in parcel (5, 4); their graph links stay, only the drawn level-5 line is missing.
+- **FACT:** card_check then reports 3 FAIL: `coarse_shapes` (the 4,302 links without a shape, from the workaround), `coarse_link_words` (10,216 words out of order) and `road_continuity` (L1 7 gaps / 7 breaks against OSM; L5 gaps 151). All other checks pass.
+- **FACT (L4, ze0):** the card patched as above boots to the map. A standing car takes a far GPS fix (`fix 51.1079 17.0385`, pulses 0, speed 0), and the BACK button returns the view to the car. Wrocław is drawn with OSM streets, names and route shields from zoom 1 out to the country view; no map read errors are on the serial log.
+- **FACT:** area mode strips the roads from every tile on the card; only Poland is rebuilt. London (the start screen) shows names but no roads, so the card is for Poland only.
+
