@@ -78,7 +78,8 @@ python3 tools/ze0_launch.py --card CARD --flash flash-eu.bin --peer panel --peer
 
 - [x] Roads near Wrocław drawn: see "Addendum 2026-12-01" below.
 - [x] Whole-Poland build: see "Addendum 2026-12-01" below.
-- [ ] Route calculation and guidance on the whole-Poland card in ze0.
+- [x] Route calculation on the whole-Poland card in ze0: see "Addendum 2026-12-05".
+- [ ] Guidance while driving: not decided in ze0 (below); needs the car, or a factory-card control run in ze0.
 - [ ] Upstream fix for the level-5 parcel overflow (below) instead of the local workaround.
 
 ## Addendum 2026-12-01: whole Poland
@@ -91,3 +92,14 @@ python3 tools/ze0_launch.py --card CARD --flash flash-eu.bin --peer panel --peer
 - **FACT (L4, ze0):** the card patched as above boots to the map. A standing car takes a far GPS fix (`fix 51.1079 17.0385`, pulses 0, speed 0), and the BACK button returns the view to the car. Wrocław is drawn with OSM streets, names and route shields from zoom 1 out to the country view; no map read errors are on the serial log.
 - **FACT:** area mode strips the roads from every tile on the card; only Poland is rebuilt. London (the start screen) shows names but no roads, so the card is for Poland only.
 
+
+## Addendum 2026-12-05: routes on the whole-Poland card (L4, ze0)
+
+Same card, flash and launch command as the 2026-12-01 addendum. Destination by Map Menu (panel tap 763 267) then New Dest (130 377) on the map cursor; Start = tap 70 283.
+
+- **CORRECTION:** the 2026-12-01 line "a standing car takes a far GPS fix" is not enough on this card. With the fix alone the car stayed in London for 90 s (London has no roads on an area-mode card). It moved after 90 s of `drive on` at 40 km/h with `pulses-milli 8333`, then standing (`drive off`, speed 0, pulses 0) on the Wrocław fix for 60 s.
+- **FACT (short route):** cursor 600 yd from the car, Wybrzeże Wyspiańskiego. Serial: `CALC_RESULT_SUCCESS` 8, `NAVI_ROUTE_CC_NTF_DISPLAY_ROUTE` 12, no `CALC_ERR`. Screen: yellow route line, 1.0 mi. After Start: `RGD_V_VoiceOut` voice ID 11 with `005-01` and `005-03`, no `RGD_CVMake Err`, no "under-construction".
+- **FACT (long route):** 10 zoom-outs, one drag; destination 177 mi away in a straight line. Serial: `LEV1OSIDE`, `LEV2OSIDE`, `LEV4Top` (Dijkstra 27–38 ms), `LEV2DSIDE`, `LEV1DSIDE`, `CALC_RESULT_SUCCESS` 8, `DISPLAY_ROUTE` 12. Screen: route line drawn, 267 mi, 4:37 h. No `LEV5Top` on this route.
+- **FACT:** after Start on the long route the second voice request logs `005-01` but never `005-03`; `ERR_PRC_NAVI [0x0F],[0x00],ERR_LVL_B 0x40` is then logged 316 times and the composed screen stops changing (150 s of `drive on` at 50 km/h, taps included).
+- **HYPOTHESIS:** that stall is the emulator's missing audio micom / speech path (the same run logs `CInaiProtocol … failed wait response` throughout), not the card. Not checked: no factory-card control run was made.
+- **FACT:** the AUI street-name bar shows `STANIS?AWA` for `STANISŁAWA`; the map label layer draws `Ł` (2026-12-01 screens). Whether the unit's AUI font lacks the glyph or the emulator does is not checked.
