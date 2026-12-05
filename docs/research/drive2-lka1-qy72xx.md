@@ -14,7 +14,7 @@
 > **Status.** Everything below is **community report (HEARSAY)** unless the
 > "Us" column says otherwise. Task **M1.62**, experiment
 > [`EXP-2026-12-05-M1.62-drive2-qy72xx-check`](../experiments/EXP-2026-12-05-M1.62-drive2-qy72xx-check.md),
-> claims C-10370–C-10379. The checks that could be run on our own bytes are
+> claims C-10410–C-10419. The checks that could be run on our own bytes are
 > in `tools/clarion_sums.py`.
 
 Legend for the "Us" column: **confirmed** = the repo already has this as a
@@ -100,8 +100,8 @@ The note describes three sums. All three now verify on our bytes
    [`unit-flash.md`](../hardware/unit-flash.md) said "rule not derived here".
    On the committed NK1 the SUM4 at `+0x84` is the LE u32 word sum of the
    whole image with `+0x30..+0x35` **and the SUM4 value/size `+0x84..+0x8B`**
-   as zero (C-10370). EU/US 2011 card images B and C carry no image-internal
-   SUM4 (C-10371).
+   as zero (C-10410). EU/US 2011 card images B and C carry no image-internal
+   SUM4 (C-10411).
 
 ## 5. Registry (HVEdit), PRGUpdate replacement, reassembly
 
@@ -138,7 +138,7 @@ The note describes three sums. All three now verify on our bytes
 | `PRGUpdate.exe` reads/writes PROD as block **5** (5 × `0x2000` = `0xA000`); the write function is `WriteProductTestData`, it first calls `FlashBlockErase`; it is called from `SecurityCheck`, which compares with the string **`Clarion95321`**. | consistent: `Clarion95321` in PRGUpdate sec0 with SecurityCheck/ProductTestData context (C-2001, C-2003). Function names new. |
 | Flash functions take a **block number** (and a length); with 8 KB blocks, block 5 = `0xA000`, but "this does not fit other blocks". | **resolved by us**: blocks 0–7 are 8 KiB, blocks ≥ 8 are 64 KiB, start `(n−7)×0x10000` (C-5193, C-5204). |
 | `commondll` reads block **`0x42`** and checks for **`VEUP`**; a block with that signature is at **`0x3B0000`**. | confirmed: `VEUP` record at `0x3B0000` = block `0x42` (M6.19). |
-| **NK1 END MARK** is written to block **`0x38`**. | **new, mapped**: block `0x38` = flash `0x310000`, inside the "bytes after the end of the kernel image, content unknown" range `0x30DAE8`–`0x31FFFF` of [`unit-flash.md`](../hardware/unit-flash.md) (C-10374, hypothesis). |
+| **NK1 END MARK** is written to block **`0x38`**. | **new, mapped**: block `0x38` = flash `0x310000`, inside the "bytes after the end of the kernel image, content unknown" range `0x30DAE8`–`0x31FFFF` of [`unit-flash.md`](../hardware/unit-flash.md) (C-10414, hypothesis). |
 | Error **"NK1 START MARK Error"**: the start is checked for `00090009`; `09 00 09 00` is the usual SH-4 `.nb0` start, two `nop`s. | consistent: images start with `nop nop mov.l nop jmp nop` ([`unit-flash.md`](../hardware/unit-flash.md)). |
 | Pictures "assumed NAND mapping QY-72xx / QY-8xxx". | not in the print; ours is in [`unit-flash.md`](../hardware/unit-flash.md). |
 | Comment (author, ~2026-09): EU units are tied to their car; the binding is coded in PROD. A second-hand unit only works after writing your old unit's backup into it and using your card (LeafSDTools); the model must match. | consistent with C-082 (SECURE = CAN/VIN, PROD `A0A0–A0A3` = IMMO code at `+0x0A0`). |
@@ -213,7 +213,7 @@ of L6 equal the last two of L5; the first two of L5 equal the second pair of
 L3; `SDC08`/`SDC16` look like 8/16 GB cards. EU/US maps on a JP unit: no blue
 error screen any more, but a long navi start and an empty map.
 
-**Verified now (C-10372)**: line 6 is a Clarion part number
+**Verified now (C-10412)**: line 6 is a Clarion part number
 `470-XXXX-YY` followed by `0NN`, where `YY` = the last two digits of line 2
 and `NN` = line 5 after the dash; line 5 before the dash = line 3 characters
 3–4; the L4 suffix follows L1 (`300` JPN, `301` NAM, `302` EUR). Holds for all
@@ -243,7 +243,7 @@ Files and directories (EU vs JP):
   JP `SJP00000.GID` (sounds from ~`0x9078`, voice from ~`0x79818`) and
   `SOUND001.DAT` (sections with headers like `98064a_0`, `11121a_0`) are in an
   unknown codec (g723/g729 give "chirping"). — **new**: our
-  [`sounds.md`](../format/sounds.md) has "codec unknown" for GID (C-10378).
+  [`sounds.md`](../format/sounds.md) has "codec unknown" for GID (C-10418).
 - `/TTS/TJP00000.TTS` speech engine data (JP: ANORTTS); `/VR/VJP00000.AGM`
   voice recognition. — confirmed (SVOX on EU, M4.60).
 - `/TFTBL001` time/distance tables for routing; `/UPDATE` updates of maps,
@@ -287,7 +287,7 @@ Us: M8.H65 found `DebugShell.dll` on `SCI6:` with 13 built-in names
 (`IOCTL_DSD_REGISTER_ID`) and "no help command"; our injected names got no
 reply in QEMU. The note suggests the console takes **numbers**: the likely
 format is `<registered id> <command> [args]`, so `21 3 …` would be a command
-of the module registered as id 21 (C-10376, hypothesis). This is the most
+of the module registered as id 21 (C-10416, hypothesis). This is the most
 direct lead to running our own code on the unit.
 
 ## 11. What this means for us
@@ -306,9 +306,9 @@ direct lead to running our own code on the unit.
    0005`, input is numeric. A "run an `.exe` from SD" command (21/3) would be
    an L5 code-execution path without touching NAND: proposed task M1.64.
 3. **Checksums.** The image-internal SUM4 rule is now derived and verified on
-   NK1 (C-10370), so our tools no longer depend on LeafSDTools for it;
+   NK1 (C-10410), so our tools no longer depend on LeafSDTools for it;
    `tools/clarion_sums.py` checks all three sums.
-4. **`HDD_INFO.TXT` sums.** Lines 5/6 follow a fixed rule (C-10372): any card
+4. **`HDD_INFO.TXT` sums.** Lines 5/6 follow a fixed rule (C-10412): any card
    we generate must keep it, and `hddinfo_variants.py` variants that break it
    are a cheap extra test. Whether the firmware checks it is task M2.30.
 5. **Voices (`GID`).** OKI IMA ADPCM at 24 kHz is the first concrete codec
