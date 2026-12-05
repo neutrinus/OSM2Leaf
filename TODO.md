@@ -753,6 +753,40 @@
   - Falsifier: the US radio form uses methods or events the EU `ScreenStateCC.dll` cannot route.
   - Claims: C-10320–C-10329
 
+- [x] **M1.62 — Record the DRIVE2 QY-72xx note (LKA1) and check it against our bytes**
+  - Status: done · Owner: — · Critical: no · Pair: solo
+  - Depends: —
+  - Goal: Marek (2026-12-05) asked to keep the whole DRIVE2 note "Clarion QY-7204+, digging deep" in the repo; record every statement with its status against the repo and check the ones that our bytes can test.
+  - Precheck: `python3 tools/clarion_sums.py --selftest`
+  - Scope: the note's text (no screenshots); NK1, EU/US 2011 card heads; no unit dump, no JP card.
+  - Done when: `docs/research/drive2-lka1-qy72xx.md` with a per-statement status, an EXP, `tools/clarion_sums.py` verifying SUM2/SUM4/HDD_INFO rules on NK1 and both cards; proposed tasks on the board.
+  - Stop: one session; no vendor bytes or personal data committed.
+  - Falsifier: NK1's image-internal SUM4 does not follow "skip 6 bytes at +0x30".
+  - Claims: C-10410–C-10419
+  - Result: EXP-2026-12-05-M1.62-drive2-qy72xx-check; NK1 SUM4 rule derived, 3 sums verified on NK1 + EU/US, HDD_INFO line-6 rule 12/12; 5 tasks proposed (M1.63, M1.64, M2.30, M4.100, M6.27)
+
+- [ ] **M1.63 — Audio microcontroller firmware: find the 70F335x images on the cards, sizes and FM band tables**
+  - Status: open · Owner: — · Critical: no · Pair: solo
+  - Depends: M1.62
+  - Goal: the DRIVE2 note (C-10417) says the FM band/raster is set by the audio microcontroller (JP 70F3355, US 70F3356, EU 70F3357) and that EU firmware does not fit the JP chip; find the micom firmware images and their updater on the EU and US 2011 cards, compare sizes with the parts' flash, and locate the band limits, to decide whether an EU firmware could fit Marek's US 70F3356 (FM on the EU card, M1.60/M1.61).
+  - Precheck: `python3 tools/cerom.py --image-start 0x3e00200 IMG256 modules | grep -i -E 'aud|micom|v850|update'` lists an audio updater module.
+  - Scope: image B/C updater modules and card files of EU/US 2011 (first 256 MiB + FAT `UPDATE`); static only; nothing is flashed.
+  - Done when: an EXP naming the file/offset/size of each market's micom image (or that none is on the card), the 70F3356/70F3357 flash sizes from Renesas data, and whether 87.5/87.9/108 MHz band values appear in the images; claims.
+  - Stop: one session; no vendor bytes committed; no flashing advice without Marek.
+  - Falsifier: the micom firmware is not on the card (then it can only be dumped from the chip).
+  - Claims: C-10420–C-10429
+
+- [ ] **M1.64 — DebugShell numeric commands: who is id 21 and does command 3 run an .exe from SD**
+  - Status: open · Owner: — · Critical: no · Pair: solo
+  - Depends: M1.62
+  - Goal: the DRIVE2 note (C-10416) shows the unit's debug console (TEST_B1 = pin K24 grounded) rejects non-digits with "ERROR. Invalid code." and answers numeric commands with parameters; command 21 with parameter 3 may start an `.exe` from the SD card. Find the numeric parser in `DebugShell.dll`, the module that registers id 21 (`IOCTL_DSD_REGISTER_ID`) and what its command 3 does; then try it on `-M ze0`.
+  - Precheck: `python3 tools/sh4xref.py archive/head256.img DebugShell.dll --image-start 0x3e00200 --to 0x03921df0` finds the error-string load (M8.H65 O5).
+  - Scope: `DebugShell.dll`, `DebugShellDll.dll` and every module calling `IOCTL_DSD_REGISTER_ID` in builds A/B and NK1; QEMU only after the static map.
+  - Done when: an EXP with the command grammar (with VAs), the id→module table, and for id 21 the handler of command 3 (CreateProcess or not); `docs/firmware/debugshell.md` updated; claims.
+  - Stop: two sessions; if SCI6 RX is still dead in QEMU (M8.H66), the static result is enough.
+  - Falsifier: no module registers id 21, or its command 3 does not reach `CreateProcess`/`ShellExecute`.
+  - Claims: C-10430–C-10439
+
 - [ ] **H120 — Three checks that say PASS when nothing was checked (found by running the tools on a clean host)**
   - Status: open · Owner: — · Critical: no · Pair: required
   - Depends: — (serves M5.61 and M5.35: their gates run the card verifier chain on hosts we do not control; rule 17)
@@ -1145,6 +1179,17 @@
   - Stop: one session.
   - Claims: C-10170–C-10179
   - Result: EXP-2026-11-24-M2.29-sd-card-initialisation (C-10170–C-10176). Menu → Navi msg 0x841000f7 → sub-slot DSK8 card: UNLOCK + CLR_PWD with the unit PIN (PROD +0x100 via FMD1), zero-write, Part00; no SET_PWD/LOCK in image A, so it does not set the PIN. C-8331 retracted.
+
+- [ ] **M2.30 — Does any firmware check HDD_INFO lines 5–6 (the part-number rule)?**
+  - Status: open · Owner: — · Critical: no · Pair: solo
+  - Depends: M1.62
+  - Goal: C-10412 shows line 6 of `HDD_INFO.TXT` is a part number built from lines 2 and 5; find whether `AppLaunch.dll`, `Navi.exe` (`fn 0x004e7b8c` consumers) or `MapUpdate.exe` compare slots 4/5 (`+0x62`, `+0x7a`) or recompute the rule, so generated cards know what they must keep.
+  - Precheck: `python3 tools/hddinfo.py --selftest` passes and `python3 tools/clarion_sums.py --selftest` passes.
+  - Scope: readers of the HDD_INFO struct in builds A and B (Navi.exe, AppLaunch.dll, MapUpdate.exe); static plus one L3/L4 run with a line-6 variant if a reader is found.
+  - Done when: an EXP listing every read of slots 4/5 with VAs, or a complete negative with the positive control (slot 0/2 reads of C-2081/C-2083 found by the same search); claims.
+  - Stop: one session.
+  - Falsifier: a code path rejects a card whose line 6 breaks the rule while lines 1–3 are intact.
+  - Claims: C-10440–C-10449
 
 ## M3 — Reader contract
 
@@ -2871,6 +2916,17 @@
   - Pair: required
   - Result: EXP-2026-11-23-M4.99-class-d-residual: five class-d ranges are count-word bounded section header tables read by clarion_tile (not padding); rows sum 686+640=1326 (B48) and 117+46+13=176 (B30), sum_ok=True; added spans to map_signals.tile_explained_percent; tile_bytes B28 99.98->100.00%, B30 95.86->95.88%, B48 76.29% unchanged at 2dp (+0.0005pp); both --selftest green, C-10010-C-10019
 
+- [ ] **M4.100 — GID voice codec: test OKI IMA ADPCM 24 kHz on the EU guidance prompts**
+  - Status: open · Owner: — · Critical: no · Pair: solo
+  - Depends: M1.62
+  - Goal: the DRIVE2 note (C-10418) plays EU `SBE00000.GID` voice segments (from `0x7eab4`, `0x7ed7e8`) as OKI IMA ADPCM, 24 kHz mono, and beeps (`0xbb3ce0`) as s16le 16 kHz; test this on EU 2011 GID files, map segment boundaries to the GID offset tables, and say whether a prompt can be replaced as data (input for a Polish voice, M4.57).
+  - Precheck: `python3 tools/sounds_inventory.py gid <SBE00000.GID>` parses the archive.
+  - Scope: EU 2011 (and 2014 `SPL00000.GID` if the codec holds) GID files; decoded audio stays in scratch, never committed; a stdlib OKI ADPCM decoder in `tools/`.
+  - Done when: an EXP with the codec verdict (decoder output statistics, not listening only: e.g. no clipping runs, segment boundaries from the offset table), a tool with `--selftest` on a synthetic vector, and `docs/format/sounds.md` updated; claims.
+  - Stop: one session.
+  - Falsifier: decoded segments are noise by a measurable test (flat spectrum) at every offset of the table.
+  - Claims: C-10450–C-10459
+
 ## M5 — OSM compiler vertical slice (Dolnośląskie)
 
 Done: M5.0 (IMF v1 + `tools/imf_check.py`, EXP-44). See
@@ -4032,6 +4088,17 @@ No hardware is available now (L5). Planning tasks are open; tests wait. L4 (full
   - Stop: one session.
   - Claims: C-10180–C-10189
   - Result: EXP-2026-11-24-M6.26-leafsdtools-write-nand-sections (C-10180–C-10186). Only ALL OS and ALL+EEPROM write; ALL OS = blocks 8–0x86 incl. SRAM/VFlash, so the area-0 reset goes after it (eu-card-on-us-unit.md); section page counts confirm the M6.19 map; APP partition 0x040000–0x39FFFF.
+
+- [ ] **M6.27 — NK1 END MARK: what PRGUpdate writes to flash block 0x38 (0x310000)**
+  - Status: open · Owner: — · Critical: no · Pair: solo
+  - Depends: M1.62
+  - Goal: the DRIVE2 note says the NK1 END MARK is written to block `0x38` (C-10414 = flash `0x310000`, in the unknown range after NK1); find the writer in `PRGUpdate.exe`/`EH10XENI.017`, the bytes it writes and who checks them at boot, so the unit-flash model (M8.H18) and anon flash can carry it.
+  - Precheck: `python3 tools/ce_strfind.py archive/head256.img "END MARK"` finds the string in image B.
+  - Scope: `PRGUpdate.exe` (B), `EH10XENI.017` and IPL in NK flash layout; Marek's dump only through `tools/unitflash.py` output that masks personal fields (Marek runs it).
+  - Done when: an EXP with the writer VA, the mark bytes and offset, the checker (or none), and `docs/hardware/unit-flash.md` row for `0x30DAE8`–`0x31FFFF` updated; claims.
+  - Stop: one session; no dump bytes committed.
+  - Falsifier: the mark is not at block `0x38` under the C-5193 rule.
+  - Claims: C-10460–C-10469
 
 ## M7 — Scale and release (later)
 

@@ -59,7 +59,7 @@ Blocks 0–7 are 8 KiB, blocks 8–`0x86` are 64 KiB; block `n ≥ 8` starts at
 | `0x020000` | 9 | `EB10XENI.017`, Ethernet boot loader (download over LAN91C111), `0x8B010000` | EBOOT |
 | `0x030000` | `0x0A` | `EH10XENI.017`, card unlock, flash writer and updater, `0x8B020000` | ENHANCE |
 | `0x040000`–`0x30DAE7` | `0x0B`–`0x37` | `X110NBNI.147`, the normal-mode CE kernel, linked at `0x88000000` | APP X/W1 |
-| `0x30DAE8`–`0x31FFFF` | `0x37`–`0x38` | bytes after the end of the kernel image; not covered by its size; content unknown | |
+| `0x30DAE8`–`0x31FFFF` | `0x37`–`0x38` | bytes after the end of the kernel image; not covered by its size; content unknown — block `0x38` (`0x310000`) is probably the "NK1 END MARK" (DRIVE2 note, C-10414, M6.27) | |
 | `0x320000`–`0x35FFFF` | `0x39`–`0x3C` | erased | |
 | `0x360000`–`0x38FFFF` | `0x3D`–`0x3F` | `ASLG` crash log (capacity `0x2FFE4`, `0x17C90` used) | |
 | `0x390000` | `0x40` | erased | |
@@ -104,7 +104,7 @@ Every image starts with the same header as the CE images on the card:
 | `+0x50` | Clarion part number |
 | `+0x60` | `VerInf`, 11 characters (kernel images only) |
 | `+0x70` | map-DB window: minimum and maximum, two big-endian u16 |
-| `+0x80` | `SUM4`, u32 value, u32 size (rule not derived here; LeafSDTools computes it) |
+| `+0x80` | `SUM4`, u32 value, u32 size: LE u32 word sum of the whole image with `+0x30..+0x35` and `+0x84..+0x8B` as zero; written before the `+0x30` sum (C-10410, M1.62; `tools/clarion_sums.py image`) |
 
 The `+0x30` sum verifies on all six images and on image B of the US card
 (7 of 7); one flipped byte breaks it.
