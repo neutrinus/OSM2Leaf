@@ -103,3 +103,38 @@ Same card, flash and launch command as the 2026-12-01 addendum. Destination by M
 - **FACT:** after Start on the long route the second voice request logs `005-01` but never `005-03`; `ERR_PRC_NAVI [0x0F],[0x00],ERR_LVL_B 0x40` is then logged 316 times and the composed screen stops changing (150 s of `drive on` at 50 km/h, taps included).
 - **HYPOTHESIS:** that stall is the emulator's missing audio micom / speech path (the same run logs `CInaiProtocol … failed wait response` throughout), not the card. Not checked: no factory-card control run was made.
 - **FACT:** the AUI street-name bar shows `STANIS?AWA` for `STANISŁAWA`; the map label layer draws `Ł` (2026-12-01 screens). Whether the unit's AUI font lacks the glyph or the emulator does is not checked.
+
+## Addendum 2026-12-05 (2): level-5 overflow fixed, street search built (L2 checks, L4 route)
+
+Rebuild of the whole-Poland card with two changes in the osm2clarion fork
+(working tree on `poland-eu2011`, patch kept outside the repo).
+
+- **Level 5.** `fa_encode.pick_level5` share made a profile key
+  (`[roads] level5_share`). Measured share → routes, level-5 km of 58,985
+  level-4 km: 0.40 → 222, 24,477; 0.30 → 95, 18,608; 0.25 → 77, 15,654;
+  0.20 → 61, 12,482; 0.15 → 43, 9,554. With 0.20 the build drops no shape
+  and `card_check` passes `coarse_shapes` and `coarse_link_words` (both FAIL
+  on 2026-12-01). One FAIL remains, `road_continuity`: 7 one-to-four-unit
+  gaps at level 1 against OSM and 3 class breaks at level 5 (A4, S3, S7;
+  0 breaks by name).
+- **Street search.** `[addr] source = "osm"`: 11.1 million tagged rows in the
+  box, 5,558,398 inside the Poland relation; ADDRE021 holds 303,620 streets
+  (266,474 with house-number ranges, 797,164 ranges), 9,716 streets (51,599
+  addresses) left out for having no road of their name. Needed: tolerate
+  repeated gmina names in the factory ladder, place by `addr:city` first, and
+  cut memory (first two runs were OOM-killed at 14 GB; final peak 12.0 GB).
+  `addr_resolve`: 834,310 of 834,310 street records resolve; the "joined"
+  quality share is 88.6 % (tool threshold 90 %, reported FAIL).
+  Settlement names stay the factory's (German exonyms such as BRESLAU).
+- **Crossings and POI.** INTER021: 839,762 crossings, all resolve.
+  POINT021: 80,455 records (55,947 OSM POIs in 4 categories plus 26,207
+  settlements), all resolve.
+- **ze0 (L4).** Card boots, Wrocław roads draw, routes of 53 mi (LEV2Top) and
+  161 mi (LEV4Top) return `CALC_RESULT_SUCCESS` and draw.
+- **Not tested: the search screens.** Hard keys (DEST) do not reach the UI in
+  ze0 (EXP M8.H42), and `ze0_tap.py key` crashes Navi.exe on NK1 (its
+  PostMessageW address is for build B). Street, crossing and POI search are
+  therefore verified only by the osm2clarion resolvers (L2), not by firmware.
+  Next evidence is the car, or a key path in the emulator.
+- Moving the car: of two boots today, the 90 s drive phase without `on` left
+  the car in London; `on` after `drive on` and a 120 s drive phase moved it.
