@@ -1,0 +1,93 @@
+# EXP-2026-11-25-H150-osm2clarion-pilot
+
+- **Status:** done
+- **Date:** 2026-11-25
+- **Sample:** `none (tool-only task)` — the EU 2011 card image and the US 2011 card image from `files.viaaq.eu` (owner's images, not committed); the card built from them is not committed either
+- **Tools:** osm2clarion `458f5f0d` (profile `poland`, area `dolnoslaskie`), `tools/card_mapcode.py`, `tools/ze0_consent.py`, `tools/audio_transplant.py`, `tools/ze0_launch.py --ui-start`, QEMU `-M ze0`
+- **Claims:** C-10400–C-10401
+- **Supersedes:** none
+- **Superseded by:** none
+
+## Question
+
+Does a card built with osm2clarion's area mode (Dolnośląskie, EU 2011 base) boot in our `-M ze0` emulator, and what has to be changed on the unit-flash side?
+
+## Hypothesis
+
+It boots after the usual EU-on-US patches (map code, consent, audio). Falsifier: it does not reach `MAP_MAPOPERATION_NORMAL_MAP`.
+
+## Inputs
+
+| Item | Value |
+| --- | --- |
+| Image / file | EU 2011 card `LEAF_2011-2012_QSD-309-101_navi158_eu.img`; US 2011 card `LEAF_2011-2012_US.img` (control) |
+| SHA-256 | EU `105e2032e480e8ba162a2a9d4b6624cb1dafee380379a9908f3f101b15076307`; US `53342430…c5383` (as in TODO "Shared inputs") |
+| Offset(s) / VA(s) | flash `0x400000–0x45FFFF` (SRAM area 0) |
+| Tool / version | osm2clarion `458f5f0d`; QEMU 11.1.3 `-M ze0` |
+| Repo tool | `tools/card_mapcode.py`, `tools/ze0_consent.py`, `tools/audio_transplant.py`, `tools/ze0_launch.py` |
+
+## Method
+
+1. **Sample and hash.** The two images above; the pilot card is built from the EU image with osm2clarion area mode on `dolnoslaskie.osm.pbf` (openstreetmap.fr extract); their `card_check` rules all PASS.
+2. **Commands.**
+   ```bash
+   python3 tools/card_mapcode.py set --image CARD --from-nk1 firmware/unit-flash/nk1-QY7200ND.bin --in-place
+   python3 tools/ze0_consent.py patch CARD --in-place
+   python3 tools/audio_transplant.py apply --in-place CARD US_CARD
+   python3 tools/ze0_launch.py --card CARD --flash flash-eu.bin --peer panel --peer gps --gdb 1240 --ui-start
+   ```
+   `flash-eu.bin` is the anonymous flash with bytes `0x400000–0x45FFFF` set to `0xFF`.
+3. **Controls.** Negative: the plain EU base with the same patches (no osm2clarion) on the unmodified anonymous flash. Positive: the unmodified US card on the same flash.
+4. **Scope.** Boot to the map only. No driving, routing or zoom result is claimed.
+5. **Falsifier.** The pilot card does not reach `MAP_MAPOPERATION_NORMAL_MAP` even with area 0 erased.
+
+## Observations
+
+- Anonymous flash as built: the pilot card and the plain patched EU base both stop after `Store Mgr Ready!`, with `ACM::WaitModule Timeout` lines and no `AUI Initialize Complete`; the panel never gets a touch guard to clear (uistart: "waiting for the first touch").
+- Unmodified US card on the same flash: reaches `SRT_COLD_I_AGREE_NAM::CompleteShowScreen` (control passes).
+- Pilot card on the flash with area 0 erased, US Audio.exe transplanted: reaches `MAP_MAPOPERATION_NORMAL_MAP`; the screen shows the factory London tile (consent text still drawn from a stale plane).
+- Not reached: the car did not move to Wrocław in this session (the map stayed in scroll state), so Dolnośląskie roads were **not** seen on screen.
+
+## Interpretation
+
+- **FACT:** the pilot card is not what blocks the boot: the plain patched EU base fails the same way until area 0 is erased.
+- **FACT:** with area 0 erased the card reaches the map.
+- **UNKNOWN:** whether the osm2clarion roads draw near Wrocław (needs the car moved by GPS and wheel pulses, `docs/emulator/running.md` §5); routing on that card.
+
+## Conclusion
+
+Positive for boot, open for roads. The generator in this repository was removed in the same change (tools, `profiles/`, 36 dependent tasks closed as cancelled); see README.
+
+## Overtaken by a later commit
+
+none
+
+## Reproduction
+
+```bash
+python3 tools/card_mapcode.py set --image CARD --from-nk1 firmware/unit-flash/nk1-QY7200ND.bin --in-place
+python3 tools/ze0_consent.py patch CARD --in-place
+python3 tools/audio_transplant.py apply --in-place CARD US_CARD
+python3 - <<'PY'   # erase SRAM area 0 in a copy of the anonymous flash
+b=bytearray(open('flash-anon.bin','rb').read()); b[0x400000:0x460000]=b'\xff'*0x60000; open('flash-eu.bin','wb').write(b)
+PY
+python3 tools/ze0_launch.py --card CARD --flash flash-eu.bin --peer panel --peer gps --gdb 1240 --ui-start
+```
+
+## Follow-ups
+
+- [x] Roads near Wrocław drawn: see "Addendum 2026-12-01" below.
+- [x] Whole-Poland build: see "Addendum 2026-12-01" below.
+- [ ] Route calculation and guidance on the whole-Poland card in ze0.
+- [ ] Upstream fix for the level-5 parcel overflow (below) instead of the local workaround.
+
+## Addendum 2026-12-01: whole Poland
+
+- **Input:** OSM `poland.osm.pbf` from download.openstreetmap.fr (2.4 GB, SHA-256 prefix f42c6401bf8a056c), osm2clarion profile `poland` area `poland` (relation 49715, cells B48R050R, B48R058R, B50R050R, B50R058R) on the EU 2011 base. The build takes about 2 h 40 min in the sandbox (OSM 20 min, roads 1 h 35 min).
+- **FACT:** the tiles build (level 1: 9,291 parcels, 263,777 nodes; 3,191 turn restrictions written; level 2: 753 parcels).
+- **FACT:** the coarse step fails in osm2clarion `tools/lev_roads.py` `road_block` with `struct.error: 'H' format requires 0 <= number <= 65535`. Level-5 parcel (5, 4) gets 12,963 road shapes (160,384 words): a layer offset is 75,302 dwords, past the 16-bit field. Level 5 takes 222 routes, 24,477 of 58,985 level-4 km.
+- **Workaround (local, not upstream):** drop the highest-class level-5 shapes of an over-full parcel until the road block and the background offsets fit in 16 bits. 4,302 shapes dropped in parcel (5, 4); their graph links stay, only the drawn level-5 line is missing.
+- **FACT:** card_check then reports 3 FAIL: `coarse_shapes` (the 4,302 links without a shape, from the workaround), `coarse_link_words` (10,216 words out of order) and `road_continuity` (L1 7 gaps / 7 breaks against OSM; L5 gaps 151). All other checks pass.
+- **FACT (L4, ze0):** the card patched as above boots to the map. A standing car takes a far GPS fix (`fix 51.1079 17.0385`, pulses 0, speed 0), and the BACK button returns the view to the car. Wrocław is drawn with OSM streets, names and route shields from zoom 1 out to the country view; no map read errors are on the serial log.
+- **FACT:** area mode strips the roads from every tile on the card; only Poland is rebuilt. London (the start screen) shows names but no roads, so the card is for Poland only.
+
