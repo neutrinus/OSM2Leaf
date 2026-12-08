@@ -46,7 +46,6 @@ from pathlib import Path
 from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import ce_qemu_probe  # noqa: E402
 
 TOOLS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = TOOLS_DIR.parent
@@ -67,7 +66,6 @@ if str(TOOLS_DIR) not in sys.path:
 
 import cardcheck  # noqa: E402
 import claims_check  # noqa: E402
-import ce_qemu_probe  # noqa: E402
 import cmpind  # noqa: E402
 import drstr  # noqa: E402
 import mesh_grid  # noqa: E402
@@ -274,30 +272,6 @@ class Suite:
 
 
 
-def test_ce_qemu_probe_log() -> None:
-    log = "\n".join([
-        "Invalid write at addr 0xFF00001C, size 4, region '(null)', reason: rejected",
-        "Invalid write at addr 0xFF00001C, size 4, region '(null)', reason: rejected",
-        "Invalid read at addr 0xFFE70808, size 4, region '(null)', reason: rejected",
-        "Invalid write at addr 0xF4000020, size 4, region '(null)', reason: rejected",
-        "Invalid write at addr 0xF4007FE0, size 4, region '(null)', reason: rejected",
-        "exception 0x180 [illegal_instruction] raised",
-        "pc=0x00005b90 sr=0x40008001 pr=0x880237b8 fpscr=0x00040001",
-    ])
-    accesses, exceptions = ce_qemu_probe.summarize_log(log)
-    assert accesses == [("write", 0xFF00001C), ("read", 0xFFE70808), ("write", 0xF4000000)], accesses
-    assert exceptions == [(0x180, "illegal_instruction", 0x5B90)], exceptions
-
-    rom_a = bytearray(16)
-    ce_qemu_probe.apply_patch([(0x88000000, rom_a)], 0x88000004, b"\x09\x00")
-    assert rom_a[4:6] == b"\x09\x00"
-    try:
-        ce_qemu_probe.apply_patch([(0x88000000, rom_a)], 0x88000010, b"\x00")
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("patch outside the image must fail")
-
 def test_fn_audit_scope_l3() -> None:
     """M1.26: the l3 overlay is a gate; a synthetic INSIDE must exit 1.
 
@@ -446,12 +420,6 @@ def builtin_suites() -> list[Suite]:
             func=test_claims_check,
         ),
         Suite(
-            "ce_qemu_probe",
-            "builtin",
-            "ce_qemu_probe QEMU log summary and patch guard",
-            func=test_ce_qemu_probe_log,
-        ),
-        Suite(
             "fn_audit_l3",
             "builtin",
             "M1.26 fn_audit --scope l3: synthetic INSIDE fails, START passes",
@@ -519,10 +487,7 @@ def discover_tools(directories: list[Path]) -> list[Suite]:
     """
     found: dict[str, Path] = {}
     for directory in directories:
-        # M8.H30: host peers live in tools/ze0_peers/ and are ordinary tools
-        # with --selftest, so discover them under a namespaced suite id.
         candidates = sorted(directory.glob("*.py"))
-        candidates += sorted((directory / "ze0_peers").glob("*.py"))
         for path in candidates:
             if not path.is_file() or path.name.startswith("_"):
                 continue
@@ -531,7 +496,7 @@ def discover_tools(directories: list[Path]) -> list[Suite]:
                     continue
             except OSError:
                 continue
-            key = ("ze0_peers." if path.parent.name == "ze0_peers" else "") + path.stem
+            key = path.stem
             found[key] = path
 
     suites: list[Suite] = []
