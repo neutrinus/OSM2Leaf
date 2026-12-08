@@ -213,7 +213,7 @@ In the emulator (L4), new card:
 
 Open:
 
-- **Szczecin restarts the system.** With the car stopped in Szczecin
+- **Szczecin restarts the system** (closed by addendum (3) below). With the car stopped in Szczecin
   (53.4329, 14.55) the log ends at `@RPF_srch: PRESRCH OSIDE` and the unit
   reboots, 2 of 2 runs on the new card and also on the 2026-12-05 card. A
   destination in Szczecin from Przemyśl does the same. Wrocław, Poznań,
@@ -227,3 +227,64 @@ Open:
   `STRAIGHT REGROUTE START` and a `ERR_MDL_WAVEDEV` error (guidance voice);
   not repeated, cause not looked for.
 - Not tested: crossing search, postcode, guidance over a whole route.
+
+## Addendum 2026-12-08 (3): the Szczecin restart is a coarse-graph node on a parcel line (L4, fixed in the generator)
+
+The open item above is closed. Card and emulator as in addendum (2).
+
+**Catching the fault.** `qemu-clarion … -M clarion-qy7,…,wdt=off -gdb
+tcp:127.0.0.1:1240`, and a small RSP client (the sandbox gdb has no SH-4)
+with one breakpoint at `0x8805259c`, the trap hook of `aerhd.dll` in NK
+(module base `0x88051000`; `r4` = EXCEPTION_RECORD, `r5` = CONTEXT). With
+the car stopped in Szczecin it fires once:
+
+| Field | Value |
+|---|---|
+| Exception code | `0xC0000005` (access violation), read |
+| Fault address | `0x00000008` |
+| PC | Navi.exe `0x00361ee4` (PR `0x00361ede`) |
+| Thread | route search (`@RPF_srch: PRESRCH OSIDE` is its last log line) |
+
+`0x00361eda` calls `0x00361a08(node, other_index, selector, out)`, which
+walks the entries of a section-2 node for the one whose word 0 (`& 0x3fff`)
+is the wanted neighbour, and returns NULL when none matches. The caller
+does not test the result and reads at +8. After the exception the unit
+restarts.
+
+**The node.** The node record in memory is level 4, parcel code
+(43023, 54532), row 24, column 17, node 930 at (x=1070, y=0). It has two
+real links, to node 929 (x=1067, y=0) and node 931 (x=1071, y=0). Both of
+those are edge nodes with entries to the parcel below; node 930 is not: it
+lies exactly on the parcel line with no edge entry.
+
+| LEV3456R | level 4 nodes without an edge entry | of them on a parcel line (x or y = 0 or 2047) | level 5 | on a line |
+|---|---|---|---|---|
+| Factory EU 2011 | 364,807 | 0 | 33,560 | 0 |
+| Our Poland card | — | 49 | — | 26 |
+
+The factory's 8,022 level-4 and 802 level-5 nodes on a line are all edge
+nodes. Levels 1 and 2 of our card have none either (`rd_build` already
+moves junctions off the line). So the firmware treats "on the line" as
+"has a twin in the next parcel" and asks for the entry.
+
+**Fix** (osm2clarion fork, branch `poland-eu2011`): `lev_graph.build_level`
+places a node that no side neighbour parcel holds at 1..2046 (`inner`);
+the node order uses the placed coordinates, as the record encoder sorts
+by them. `card_check` counts `inner nodes on a parcel line` per level and
+fails on any.
+
+**After the fix** (levels 4 and 5 rebuilt with `build.py --only coarse`, 51
+min; the level-1/2 tiles come out byte-identical, so `--from master`
+finishes the card; fork commit d9fa2aa):
+
+| Test in leaf-hu-emulator | Before | After |
+|---|---|---|
+| Car driven 700 m and stopped in Szczecin (53.4329, 14.54) | restart, 2 of 2 | no restart; `PRESRCH OSIDE` logged 6 times, map shows Plac Rodła, name bar MARSZAŁKA JÓZEFA PIŁSUDSKIEGO |
+| Szczecin → Rzeszów (50°02'29" N, 21°59'56" E) | restart | 492 mi, 7:42, fastest route plus two alternatives drawn |
+
+Not done: a run of the other 74 nodes' places (they are gone from the
+file, so there is nothing left to drive to), and the real car.
+
+Debug recipe worth keeping: break at `0x8805259c` with `wdt=off`, read the
+EXCEPTION_RECORD at `r4` (+0 code, +0xc address, +0x18 fault address) and
+the CONTEXT at `r5` (+4 PR, then MACH, MACL, GBR, R0–R15, PC, SR).
