@@ -165,3 +165,62 @@ built with `--target-list=sh4-softmmu`).
   in London, where the card has no roads), driving.
 - Settlement names shown are the Polish ones without diacritics, not the
   German exonyms the build log counts by (correction to the 2026-12-05 note).
+
+## Addendum 2026-12-08 (2): village addresses, more POI genres, motorways on level 5, Ł; driving in leaf-hu-emulator (L2 checks, L4)
+
+Fork `neutrinus/osm2clarion`, branch `poland-eu2011`, commits 66d08e1 and
+9dacfc2. Emulator: fork `neutrinus/leaf-hu-emulator` with the built-in loader
+(anonymous flash, SRAM area 0 erased), card patched as before (map code,
+consent, audio transplant).
+
+Changes and what was measured:
+
+- **Level 5 had no motorway.** `fa_encode.pick_level5` takes whole routes by
+  `route_rank`; a number with a letter (A4, S7) ranked last, behind every
+  plain number, so at 20 % of the level-4 km level 5 held DK 1–72 and none of
+  the A or S roads. That is what card_check reported as A4, S3 and S7 "broken"
+  at level 5. Now a lettered route that is mostly motorway ranks right after
+  the E-roads; `level5_share = 0.25` gives 40 routes (all A and S roads, DK
+  1–14), 15,987 of 58,985 level-4 km, 9,696 level-5 shapes in 4 records, no
+  overflow. card_check: no level-5 note left; `road_continuity` still FAIL on
+  7 level-1 gaps of 1–4 units, everything else PASS.
+- **Addresses with addr:place and no addr:street** (`[addr] place_streets`):
+  the place name is the street, listed on the unlabelled roads within a
+  0.005° cell of its houses. 33,981 place names in 439,874 cells. ADDRE021:
+  386,977 streets from 8,539,399 addresses (before: 303,620 from 5,558,398);
+  16,742 entries where the street is the settlement's own name (1,846,458
+  addresses); 9,216 streets left out for no road (52,623 addresses). The step
+  needed 13.9 GB RSS plus 3.4 GB swap after slotted points and dropping
+  unused shapes (OOM at 16 GB before).
+- **POI genres** (`[build] poi_genres = "eu2011"`): codes read from the
+  factory POINT021. 120,478 facilities in 19 categories (before 80,455 in 5):
+  petrol 7,398, supermarkets 15,428, pharmacies 11,430, ATMs 8,925, banks
+  6,785, post offices 4,097, and so on. A key filter makes `extract_pois.py`
+  12 times faster on the country with a byte-identical result (Dolnośląskie:
+  20 s against 238 s).
+- **Ł** was written `?` on a Latin-1 card (NFKD leaves it whole); now `L`.
+
+In the emulator (L4), new card:
+
+| Test | Result |
+|---|---|
+| Car | `drive_route.py`, 800–1500 m east at 40 km/h: the car leaves London for the GPS position and sits on a street (Wrocław, Poznań, Słubice, Przemyśl); the 50 km/h sign shows |
+| Name bar | GENERALA ROMUALDA TRAUGUTTA (old card: GENERA?A) |
+| Wrocław → Kraków (Latitude/Longitude destination) | 162 mi, 3:08, along A4; the overview draws A4 red with its shield. Old card: 162 mi, 3:09, same line, no motorway drawn at that zoom |
+| Słubice → Rzeszów | 430 mi, 6:33; guidance starts and shows the first turn |
+| Village address | New Address, street `BIELEW` → BIELEWO (BIELEWO, KRZYWIN); house-number range 1-133; 20 → destination star in the village |
+| POI by genre | Petrol Station → all → Select a City OPOLE → 24 rows (AMIC ENERGY, ORLEN, BP, CIRCLE K) |
+
+Open:
+
+- **Szczecin restarts the system.** With the car stopped in Szczecin
+  (53.4329, 14.55) the log ends at `@RPF_srch: PRESRCH OSIDE` and the unit
+  reboots, 2 of 2 runs on the new card and also on the 2026-12-05 card. A
+  destination in Szczecin from Przemyśl does the same. Wrocław, Poznań,
+  Słubice (German border) and Przemyśl (Ukrainian border) do not. So it is
+  local to the data around Szczecin and older than today's changes; cause not
+  found. No factory-card control run in Szczecin.
+- After a calculated route, BACK twice left the UI frozen once, right after
+  `STRAIGHT REGROUTE START` and a `ERR_MDL_WAVEDEV` error (guidance voice);
+  not repeated, cause not looked for.
+- Not tested: crossing search, postcode, guidance over a whole route.
