@@ -90,6 +90,27 @@ stay on for the whole drive.
 Optional: a 15 to 20 min delay-off timer module in branch (b), because
 timer A/C may run up to 2 h.
 
+## Harness to add
+
+Everything stays between the two front doors and the dashboard. Nothing
+is added in the motor room or towards the rear.
+
+| Segment | Exists on the 2011 US car? | To add |
+|---|---|---|
+| Mirror connector (D29 / D8, 8-way) | yes, cavities 1, 7, 8 only | 2 terminals per mirror for the heater |
+| Inside each door, mirror to door connector | no heater wires | 2 wires per door, about 1 m (feed and ground) |
+| Door to body connector (driver M11/D22, passenger M10/D2) | yes, many empty cavities (for example 5, 6, 16 to 23 are unused on both halves) | 2 terminals in each half, or pass the wires through the rubber boot beside it |
+| A-pillar to relay location under the dash | no | about 1 m (driver) and 2 m (passenger), 2 wires each |
+| Rear defogger tap | red wire present at E105/M77 pin 10 and M69/B6 pin 1 | one thin wire |
+| Pre-climate tap | white wire present at M77 pin 93 and at the air mix door motor M55 terminal 2 ("ignition power supply") | one thin wire |
+| Power switch ON feed, battery feed | present at fuse block J/B | two fuse taps |
+
+Total: about 10 to 12 m of wire, 8 connector terminals if the door
+connectors are used, 2 relays. No factory harness has to be replaced.
+Running the heater ground back to the body (not to the door shell) avoids
+relying on the hinges. Terminal families for the empty cavities are not
+named in the manual. **verify** on the car.
+
 ## Parts
 
 - 2 relays (one 5-pin changeover), sockets, 2 diodes.
