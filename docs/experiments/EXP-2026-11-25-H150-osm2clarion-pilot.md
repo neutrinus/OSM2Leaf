@@ -138,3 +138,30 @@ Rebuild of the whole-Poland card with two changes in the osm2clarion fork
   Next evidence is the car, or a key path in the emulator.
 - Moving the car: of two boots today, the 90 s drive phase without `on` left
   the car in London; `on` after `drive on` and a 120 s drive phase moved it.
+
+## Addendum 2026-12-08: street and POI search on the Poland card in leaf-hu-emulator (L4)
+
+The search screens could not be opened in `-M ze0`, so the same card image
+(2026-12-05 build, map code, consent and audio patches applied) was run in
+the fork `neutrinus/leaf-hu-emulator` at c21de58 (machine `clarion-qy7`,
+built with `--target-list=sh4-softmmu`).
+
+- That machine starts from the boot loader at flash offset 0, so the
+  anonymous flash image (PROD and NK1 only) stays at the reset address. It
+  needs a whole unit dump; the owner's dump was used locally (not committed),
+  with SRAM area 0 erased.
+- The dump carries the update flag (`BMF=5A`): the first boot shows the
+  updater's cancel prompt. `tap 268 390` (Yes) clears it in the session
+  overlay and the launcher restarts into the normal boot; map after ~220 s.
+- MENU is host key `n` (MCAN `PUSH_SW`): MENU → Destination → Change Country
+  POLAND → New Address. Typing `BOROW` shows 604 matches and greys out the
+  letters that cannot follow; `BOROWSKA` lists 17 rows with settlement names
+  (WROCLAW, STRZELIN, ...); BOROWSKA (WROCLAW) offers the house-number range
+  1-283; 213 → destination map with the star on Borowska next to
+  Puszczykowska.
+- Points of Interest → By Name → `ORLEN`: 7 matches listed with settlement
+  and distance.
+- Not tested: crossing search, a route to the found address (the car stayed
+  in London, where the card has no roads), driving.
+- Settlement names shown are the Polish ones without diacritics, not the
+  German exonyms the build log counts by (correction to the 2026-12-05 note).
