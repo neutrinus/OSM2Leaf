@@ -219,7 +219,10 @@ Open:
   destination in Szczecin from Przemyśl does the same. Wrocław, Poznań,
   Słubice (German border) and Przemyśl (Ukrainian border) do not. So it is
   local to the data around Szczecin and older than today's changes; cause not
-  found. No factory-card control run in Szczecin.
+  found. No factory-card control run in Szczecin. Stargard (35 km) and
+  Goleniów (25 km) are fine: the car stops there with no restart, and
+  Stargard → Rzeszów calculates and guidance starts (375 mi straight line
+  shown).
 - After a calculated route, BACK twice left the UI frozen once, right after
   `STRAIGHT REGROUTE START` and a `ERR_MDL_WAVEDEV` error (guidance voice);
   not repeated, cause not looked for.
