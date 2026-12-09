@@ -349,3 +349,158 @@ Not tested: Near Destination, Show Along Route, the low-battery prompt, the
 range display, the real car. A station without a name lists as "Charging
 Station". Normal sockets are all written as Domestic connector, whatever
 OSM says (Type 2, Type 1, household).
+
+## Addendum 2026-12-09 (2): map version on screen, woods and parks from OSM (L4 in leaf-hu-emulator)
+
+Two questions from the owner. Code: osm2clarion fork `main`, commits 06fe7c1
+(`make_mmain.py --map-year`, `[build] map_year`) and 7ba1461
+(`tools/green_areas.py`, build step `green`). Emulator: leaf-hu-emulator
+`clarion-qy7`, anon flash, card = Poland build with map code, consent and
+audio patches.
+
+**Where "Map Version: 11-12YEAR" comes from.** MENU > Information >
+Navigation Version shows that line for the 2011 European card.
+
+| change on the card | line on screen |
+|---|---|
+| none | `11-12YEAR` |
+| `HDD_INFO.TXT` line 3 `02-110100-00` -> `02-260100-00`, line 5 `11-05` -> `27-05` (file copy) | `11-12YEAR` |
+| line 3 also in the raw copy at card offset 0x06000000 | `11-12YEAR` |
+| year of all 102 plain UTF-16BE `DATA VERSION 11/06/27/01` stamps -> 26 | `26-27YEAR` |
+| year 26 in `MMAIN001.DAT` only (stamp at file offset 0xe0), the other 101 back at 11 | `26-27YEAR` |
+
+So the unit prints the stamp year of `MMAIN001.DAT` and that year plus one;
+`YEAR` is a UI string (UTF-16LE table in a card file, next to "Map
+Version:"). With the MMAIN year at 26 and every other file at 11 the map,
+names and roads draw (Wroclaw) and a 232 mi route computes. The text is
+not held in RAM as a string while the screen shows (a 256 MiB RAM dump has
+no `11-12`), so the formatter was not located by search; the one Navi
+reader of `HDD_INFO.TXT` found, fn 0x004e7b8c (called from 0x004dd15a with
+`\SystemSD\` then `\UserSD\`, six lines into a struct), compares the two
+cards' files for the update check and does not feed this line. This
+corrects the note in osm2clarion `docs/QY7-UNIT.md` that MMAIN001.DAT is
+read for its length only. Not tested: the real car (whether a changed year
+triggers any one-time "new map" handling against SRAM).
+
+**What the 2011 background holds, and replacing its green areas.** Decoding
+section 1 of a factory tile with osm2clarion `bg_decode.py` (it reads
+X08-02 records; tile and records rebuild byte for byte, 20 of 29,438
+records of one cell excepted): layer 3 = wood 01a, heath 01b, park 01d;
+layer 7/8/9 water; layer 0 area fill 02b; layers 5, 10, 11 lines; layer 25
+labels and icons. Level-1 shapes of layer 3 carry type 0xc1xx, level-2
+0x50xx. A parcel of bare land has a record with no layer table (875 of
+27,624 level-1 records in B48R050R).
+
+`green_areas.py` replaces layer 3 in every level-1 and level-2 parcel
+wholly inside relation 49715 with OSM woods (landuse=forest,
+natural=wood), heath and parks (leisure=park, garden, golf_course;
+landuse=village_green, cemetery); meadows and grass are left out. Result
+for Poland:
+
+| cell | records | redrawn | outside | shapes before | shapes after | tile bytes before -> after |
+|---|---|---|---|---|---|---|
+| B48R050R | 29,438 | 23,053 | 6,385 | 4,751 | 230,321 | 53,915,392 -> 73,653,760 |
+| B48R058R | 69,629 | 27,155 | 42,474 | about 48,400 | 229,194 | 116,309,504 -> 133,071,104 |
+| B50R050R | 53,779 | 5,776 | 48,003 | 2,321 | 56,068 | 38,950,656 -> 43,486,976 |
+| B50R058R | 65,773 | 12,192 | 53,581 | 8,890 | 67,206 | 39,139,328 -> 44,545,280 |
+
+("shapes before" counts layer-3 shapes of the redrawn parcels; the
+B48R058R figure includes a pilot pass over Dolnoslaskie.) OSM extract:
+533,155 polygons, 13 min; apply about 10 min; `shape_index.py verify` 0
+problems on all four tiles afterwards. In the emulator the new woods and
+parks draw at 1/4 mi and 1/2 mi (Wroclaw: Park Szczytnicki and the green
+west of it; Kampinos: wood edges and clearings where the card had one
+blob), and a route Kampinos -> Rzeszow computes (232 mi, 3:56). From 1 mi
+or 2 mi out the map draws levels 3 and up from `LEV3456R.DAT`, which keep
+the card's shapes. Not done: water and built-up land from OSM, the coarse
+levels, parcels that cross the border (they keep the 2011 layer), names of
+new parks, the full `card_check` run on this card, the real car.
+
+## Addendum 2026-12-09 (3): the whole background from OSM, coarse levels, names (L4 in leaf-hu-emulator)
+
+Owner's follow-up: water, built-up land, the farther scales, railways, the
+remaining area classes and names. Code: osm2clarion fork `main` ca1d36d
+(`tools/bg_osm.py`, build step `background`, replaces `green_areas.py`);
+upstream branch `pr-background`. Same emulator setup as addendum (2).
+
+**What the records hold.** Tiles carry background levels 1 and 2;
+`LEV3456R.DAT` carries levels 3 to 6 (3 and 4: one background record per
+parcel at the odd pair index, as in a tile; 5: background and roads in one
+record; 6: raw). Parcel sizes (lon x lat): L1 1/32 x 1/48 deg, L2 1/8 x 1/12,
+L3 1/2 x 1/3, L4 2 x 4/3. Layers and classes read from the 2011 card and
+checked on screen:
+
+| Layer | Class | What | Shape |
+| --- | --- | --- | --- |
+| 0 | 0x2b | built-up land | polygon |
+| 3 | 0x1a, 0x1b, 0x1d | wood, heath, park (0x1c not identified) | polygon |
+| 4 | 0x26, 0x2a | airport grounds, runway | polygon |
+| 5 | 0x1e, 0x20, 0x21, 0x22, 0x25, 0x73, 0x74 | golf, retail, sports, industrial, cemetery, university, hospital | polygon |
+| 6 | 0x28, 0x29 | not identified | polygon |
+| 7 | 0x15 (0x14 bays) | lake | polygon |
+| 8 | 0x10 | river | line and polygon |
+| 9 | 0x11 | canal | line and polygon |
+| 10 | 0x01 | railway (levels 1, 2 only) | line |
+| 11 | 0x07-0x0a | borders | line |
+| 25 | - | label and icon points | point |
+
+Type prefix per level: L1 0xc100, L2 0x5000, L3 0xa000, L4 0x8000. Record
+forms that had to be handled to rebuild every record byte for byte: a
+parcel reaching into further countries lists them in extra units before the
+layer table (w9 = 12); a names section longer than 0xffff units stores only
+the low 16 bits of its length; a bare-land record has no layer table
+(nlayers 0).
+
+**Names section** (inside the background record): header `>HH` (6, count),
+five (offset, count) pairs, then entries (type, flags, x, y, [offset word
+when flags & 0x4000], length, text). The card's place, water and site labels
+come first, then the road labels (type 0x00ff, found from the road records
+by their offset), then a sub-table. A label can be added after the last
+entry when the sub-table offset is moved; the firmware draws it. Codes:
+0x68 place, 0x82/0x83 river, 0x84/0x85 canal, 0x88 lake, 0x8c forest, 0xce
+park, 0x95 cemetery, 0xc9 university; band bits as the type prefix; water
+labels carry 0x100 and flags 0x2800, point labels flags 0x4800 and an offset
+word (0x0c00 used). The 2011 card writes Polish names upper case and
+ASCII-folded.
+
+**Whole Poland, in place of the card's classes** (inside relation 49715;
+border parcels keep the card's shapes outside the line):
+
+| File | Shapes written | Names added | Size, MB |
+| --- | --- | --- | --- |
+| B48R050R | 874,432 | 49,188 | 73.7 -> 99.6 |
+| B48R058R | 868,246 + sites | 40,492 | 116.3 -> 158.2 |
+| B50R050R | 158,222 | 5,332 | 43.5 -> 47.3 |
+| B50R058R | 251,245 + sites | 9,046 | -> 51.6 |
+| LEV3456R (levels 3, 4) | 93,649 | 259 | 46.5 -> 52.3 |
+
+OSM extract: 2,448,464 objects. Apply: 35 min for `LEV3456R.DAT`, about
+25 min per large tile for the areas, 2 to 3 min for names. 0 records left
+unbuilt, 0 overlay failures, `shape_index.py verify` 0 problems on the four
+tiles. Small shapes are dropped per level (floor in parcel units), built-up
+land and wood are closed over gaps first so that a town of many blocks
+stays a town at 8 mi.
+
+**On screen** (Wroclaw and Mikolajki, 1/16 mi to 80 mi): woods, parks,
+water, built-up land, railways and the site classes draw at every scale
+they were written for; park, lake, river and place names draw (PARK WRONI,
+PARK SZCZYTNICKI, JEZIORO MIKOLAJSKIE, JEZIORO LUKNAJNO, WIDAWA, DLUGOLEKA).
+Route Mikolajki -> Wroclaw computes: 368 mi, 6:16.
+
+Two corrections made after the first look:
+
+- Names of short waterways on far scales: a waterway is now named on level
+  2 only from 15 km and on level 3 from 100 km of its whole length (ways of
+  one name joined end to end). KANAL MLYNSKI, KANAL OPATOWICKI, KANAL
+  MIEJSKI and BOCZNY still show at 2 to 8 mi: they are the 2011 card's own
+  level-3/4 labels, present in the untouched base file.
+- Double lake names (card SNIARDWY, OSM JEZIORO SNIARDWY): a lake is not
+  named again when the record has a lake label equal but for the word
+  JEZIORO.
+
+Not done or not known: level 5 and 6 (32 mi and out) keep the card's
+shapes; classes 0x1c, 0x28, 0x29 unidentified and left alone; the card's
+own labels are never removed, so an old name can stand next to new shapes;
+labels are not checked against each other for overlap; no icon points
+(layer 25) are added; full `card_check` on this card not run; not tried in
+the car.
