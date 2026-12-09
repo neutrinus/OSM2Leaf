@@ -78,7 +78,8 @@ python3 tools/ze0_launch.py --card CARD --flash flash-eu.bin --peer panel --peer
 
 - [x] Roads near Wrocław drawn: see "Addendum 2026-12-01" below.
 - [x] Whole-Poland build: see "Addendum 2026-12-01" below.
-- [ ] Route calculation and guidance on the whole-Poland card in ze0.
+- [x] Route calculation on the whole-Poland card in ze0: see "Addendum 2026-12-05".
+- [ ] Guidance while driving: not decided in ze0 (below); needs the car, or a factory-card control run in ze0.
 - [ ] Upstream fix for the level-5 parcel overflow (below) instead of the local workaround.
 
 ## Addendum 2026-12-01: whole Poland
@@ -91,3 +92,260 @@ python3 tools/ze0_launch.py --card CARD --flash flash-eu.bin --peer panel --peer
 - **FACT (L4, ze0):** the card patched as above boots to the map. A standing car takes a far GPS fix (`fix 51.1079 17.0385`, pulses 0, speed 0), and the BACK button returns the view to the car. Wrocław is drawn with OSM streets, names and route shields from zoom 1 out to the country view; no map read errors are on the serial log.
 - **FACT:** area mode strips the roads from every tile on the card; only Poland is rebuilt. London (the start screen) shows names but no roads, so the card is for Poland only.
 
+
+## Addendum 2026-12-05: routes on the whole-Poland card (L4, ze0)
+
+Same card, flash and launch command as the 2026-12-01 addendum. Destination by Map Menu (panel tap 763 267) then New Dest (130 377) on the map cursor; Start = tap 70 283.
+
+- **CORRECTION:** the 2026-12-01 line "a standing car takes a far GPS fix" is not enough on this card. With the fix alone the car stayed in London for 90 s (London has no roads on an area-mode card). It moved after 90 s of `drive on` at 40 km/h with `pulses-milli 8333`, then standing (`drive off`, speed 0, pulses 0) on the Wrocław fix for 60 s.
+- **FACT (short route):** cursor 600 yd from the car, Wybrzeże Wyspiańskiego. Serial: `CALC_RESULT_SUCCESS` 8, `NAVI_ROUTE_CC_NTF_DISPLAY_ROUTE` 12, no `CALC_ERR`. Screen: yellow route line, 1.0 mi. After Start: `RGD_V_VoiceOut` voice ID 11 with `005-01` and `005-03`, no `RGD_CVMake Err`, no "under-construction".
+- **FACT (long route):** 10 zoom-outs, one drag; destination 177 mi away in a straight line. Serial: `LEV1OSIDE`, `LEV2OSIDE`, `LEV4Top` (Dijkstra 27–38 ms), `LEV2DSIDE`, `LEV1DSIDE`, `CALC_RESULT_SUCCESS` 8, `DISPLAY_ROUTE` 12. Screen: route line drawn, 267 mi, 4:37 h. No `LEV5Top` on this route.
+- **FACT:** after Start on the long route the second voice request logs `005-01` but never `005-03`; `ERR_PRC_NAVI [0x0F],[0x00],ERR_LVL_B 0x40` is then logged 316 times and the composed screen stops changing (150 s of `drive on` at 50 km/h, taps included).
+- **HYPOTHESIS:** that stall is the emulator's missing audio micom / speech path (the same run logs `CInaiProtocol … failed wait response` throughout), not the card. Not checked: no factory-card control run was made.
+- **FACT:** the AUI street-name bar shows `STANIS?AWA` for `STANISŁAWA`; the map label layer draws `Ł` (2026-12-01 screens). Whether the unit's AUI font lacks the glyph or the emulator does is not checked.
+
+## Addendum 2026-12-05 (2): level-5 overflow fixed, street search built (L2 checks, L4 route)
+
+Rebuild of the whole-Poland card with two changes in the osm2clarion fork
+(working tree on `poland-eu2011`, patch kept outside the repo).
+
+- **Level 5.** `fa_encode.pick_level5` share made a profile key
+  (`[roads] level5_share`). Measured share → routes, level-5 km of 58,985
+  level-4 km: 0.40 → 222, 24,477; 0.30 → 95, 18,608; 0.25 → 77, 15,654;
+  0.20 → 61, 12,482; 0.15 → 43, 9,554. With 0.20 the build drops no shape
+  and `card_check` passes `coarse_shapes` and `coarse_link_words` (both FAIL
+  on 2026-12-01). One FAIL remains, `road_continuity`: 7 one-to-four-unit
+  gaps at level 1 against OSM and 3 class breaks at level 5 (A4, S3, S7;
+  0 breaks by name).
+- **Street search.** `[addr] source = "osm"`: 11.1 million tagged rows in the
+  box, 5,558,398 inside the Poland relation; ADDRE021 holds 303,620 streets
+  (266,474 with house-number ranges, 797,164 ranges), 9,716 streets (51,599
+  addresses) left out for having no road of their name. Needed: tolerate
+  repeated gmina names in the factory ladder, place by `addr:city` first, and
+  cut memory (first two runs were OOM-killed at 14 GB; final peak 12.0 GB).
+  `addr_resolve`: 834,310 of 834,310 street records resolve; the "joined"
+  quality share is 88.6 % (tool threshold 90 %, reported FAIL).
+  Settlement names stay the factory's (German exonyms such as BRESLAU).
+- **Crossings and POI.** INTER021: 839,762 crossings, all resolve.
+  POINT021: 80,455 records (55,947 OSM POIs in 4 categories plus 26,207
+  settlements), all resolve.
+- **ze0 (L4).** Card boots, Wrocław roads draw, routes of 53 mi (LEV2Top) and
+  161 mi (LEV4Top) return `CALC_RESULT_SUCCESS` and draw.
+- **Not tested: the search screens.** Hard keys (DEST) do not reach the UI in
+  ze0 (EXP M8.H42), and `ze0_tap.py key` crashes Navi.exe on NK1 (its
+  PostMessageW address is for build B). Street, crossing and POI search are
+  therefore verified only by the osm2clarion resolvers (L2), not by firmware.
+  Next evidence is the car, or a key path in the emulator.
+- Moving the car: of two boots today, the 90 s drive phase without `on` left
+  the car in London; `on` after `drive on` and a 120 s drive phase moved it.
+
+## Addendum 2026-12-08: street and POI search on the Poland card in leaf-hu-emulator (L4)
+
+The search screens could not be opened in `-M ze0`, so the same card image
+(2026-12-05 build, map code, consent and audio patches applied) was run in
+the fork `neutrinus/leaf-hu-emulator` at c21de58 (machine `clarion-qy7`,
+built with `--target-list=sh4-softmmu`).
+
+- That machine starts from the boot loader at flash offset 0, so the
+  anonymous flash image (PROD and NK1 only) stays at the reset address. It
+  needs a whole unit dump; the owner's dump was used locally (not committed),
+  with SRAM area 0 erased.
+- The dump carries the update flag (`BMF=5A`): the first boot shows the
+  updater's cancel prompt. `tap 268 390` (Yes) clears it in the session
+  overlay and the launcher restarts into the normal boot; map after ~220 s.
+- MENU is host key `n` (MCAN `PUSH_SW`): MENU → Destination → Change Country
+  POLAND → New Address. Typing `BOROW` shows 604 matches and greys out the
+  letters that cannot follow; `BOROWSKA` lists 17 rows with settlement names
+  (WROCLAW, STRZELIN, ...); BOROWSKA (WROCLAW) offers the house-number range
+  1-283; 213 → destination map with the star on Borowska next to
+  Puszczykowska.
+- Points of Interest → By Name → `ORLEN`: 7 matches listed with settlement
+  and distance.
+- Not tested: crossing search, a route to the found address (the car stayed
+  in London, where the card has no roads), driving.
+- Settlement names shown are the Polish ones without diacritics, not the
+  German exonyms the build log counts by (correction to the 2026-12-05 note).
+
+## Addendum 2026-12-08 (2): village addresses, more POI genres, motorways on level 5, Ł; driving in leaf-hu-emulator (L2 checks, L4)
+
+Fork `neutrinus/osm2clarion`, branch `poland-eu2011`, commits 66d08e1 and
+9dacfc2. Emulator: fork `neutrinus/leaf-hu-emulator` with the built-in loader
+(anonymous flash, SRAM area 0 erased), card patched as before (map code,
+consent, audio transplant).
+
+Changes and what was measured:
+
+- **Level 5 had no motorway.** `fa_encode.pick_level5` takes whole routes by
+  `route_rank`; a number with a letter (A4, S7) ranked last, behind every
+  plain number, so at 20 % of the level-4 km level 5 held DK 1–72 and none of
+  the A or S roads. That is what card_check reported as A4, S3 and S7 "broken"
+  at level 5. Now a lettered route that is mostly motorway ranks right after
+  the E-roads; `level5_share = 0.25` gives 40 routes (all A and S roads, DK
+  1–14), 15,987 of 58,985 level-4 km, 9,696 level-5 shapes in 4 records, no
+  overflow. card_check: no level-5 note left; `road_continuity` still FAIL on
+  7 level-1 gaps of 1–4 units, everything else PASS.
+- **Addresses with addr:place and no addr:street** (`[addr] place_streets`):
+  the place name is the street, listed on the unlabelled roads within a
+  0.005° cell of its houses. 33,981 place names in 439,874 cells. ADDRE021:
+  386,977 streets from 8,539,399 addresses (before: 303,620 from 5,558,398);
+  16,742 entries where the street is the settlement's own name (1,846,458
+  addresses); 9,216 streets left out for no road (52,623 addresses). The step
+  needed 13.9 GB RSS plus 3.4 GB swap after slotted points and dropping
+  unused shapes (OOM at 16 GB before).
+- **POI genres** (`[build] poi_genres = "eu2011"`): codes read from the
+  factory POINT021. 120,478 facilities in 19 categories (before 80,455 in 5):
+  petrol 7,398, supermarkets 15,428, pharmacies 11,430, ATMs 8,925, banks
+  6,785, post offices 4,097, and so on. A key filter makes `extract_pois.py`
+  12 times faster on the country with a byte-identical result (Dolnośląskie:
+  20 s against 238 s).
+- **Ł** was written `?` on a Latin-1 card (NFKD leaves it whole); now `L`.
+
+In the emulator (L4), new card:
+
+| Test | Result |
+|---|---|
+| Car | `drive_route.py`, 800–1500 m east at 40 km/h: the car leaves London for the GPS position and sits on a street (Wrocław, Poznań, Słubice, Przemyśl); the 50 km/h sign shows |
+| Name bar | GENERALA ROMUALDA TRAUGUTTA (old card: GENERA?A) |
+| Wrocław → Kraków (Latitude/Longitude destination) | 162 mi, 3:08, along A4; the overview draws A4 red with its shield. Old card: 162 mi, 3:09, same line, no motorway drawn at that zoom |
+| Słubice → Rzeszów | 430 mi, 6:33; guidance starts and shows the first turn |
+| Village address | New Address, street `BIELEW` → BIELEWO (BIELEWO, KRZYWIN); house-number range 1-133; 20 → destination star in the village |
+| POI by genre | Petrol Station → all → Select a City OPOLE → 24 rows (AMIC ENERGY, ORLEN, BP, CIRCLE K) |
+
+Open:
+
+- **Szczecin restarts the system** (closed by addendum (3) below). With the car stopped in Szczecin
+  (53.4329, 14.55) the log ends at `@RPF_srch: PRESRCH OSIDE` and the unit
+  reboots, 2 of 2 runs on the new card and also on the 2026-12-05 card. A
+  destination in Szczecin from Przemyśl does the same. Wrocław, Poznań,
+  Słubice (German border) and Przemyśl (Ukrainian border) do not. So it is
+  local to the data around Szczecin and older than today's changes; cause not
+  found. No factory-card control run in Szczecin. Stargard (35 km) and
+  Goleniów (25 km) are fine: the car stops there with no restart, and
+  Stargard → Rzeszów calculates and guidance starts (375 mi straight line
+  shown).
+- After a calculated route, BACK twice left the UI frozen once, right after
+  `STRAIGHT REGROUTE START` and a `ERR_MDL_WAVEDEV` error (guidance voice);
+  not repeated, cause not looked for.
+- Not tested: crossing search, postcode, guidance over a whole route.
+
+## Addendum 2026-12-08 (3): the Szczecin restart is a coarse-graph node on a parcel line (L4, fixed in the generator)
+
+The open item above is closed. Card and emulator as in addendum (2).
+
+**Catching the fault.** `qemu-clarion … -M clarion-qy7,…,wdt=off -gdb
+tcp:127.0.0.1:1240`, and a small RSP client (the sandbox gdb has no SH-4)
+with one breakpoint at `0x8805259c`, the trap hook of `aerhd.dll` in NK
+(module base `0x88051000`; `r4` = EXCEPTION_RECORD, `r5` = CONTEXT). With
+the car stopped in Szczecin it fires once:
+
+| Field | Value |
+|---|---|
+| Exception code | `0xC0000005` (access violation), read |
+| Fault address | `0x00000008` |
+| PC | Navi.exe `0x00361ee4` (PR `0x00361ede`) |
+| Thread | route search (`@RPF_srch: PRESRCH OSIDE` is its last log line) |
+
+`0x00361eda` calls `0x00361a08(node, other_index, selector, out)`, which
+walks the entries of a section-2 node for the one whose word 0 (`& 0x3fff`)
+is the wanted neighbour, and returns NULL when none matches. The caller
+does not test the result and reads at +8. After the exception the unit
+restarts.
+
+**The node.** The node record in memory is level 4, parcel code
+(43023, 54532), row 24, column 17, node 930 at (x=1070, y=0). It has two
+real links, to node 929 (x=1067, y=0) and node 931 (x=1071, y=0). Both of
+those are edge nodes with entries to the parcel below; node 930 is not: it
+lies exactly on the parcel line with no edge entry.
+
+| LEV3456R | level 4 nodes without an edge entry | of them on a parcel line (x or y = 0 or 2047) | level 5 | on a line |
+|---|---|---|---|---|
+| Factory EU 2011 | 364,807 | 0 | 33,560 | 0 |
+| Our Poland card | — | 49 | — | 26 |
+
+The factory's 8,022 level-4 and 802 level-5 nodes on a line are all edge
+nodes. Levels 1 and 2 of our card have none either (`rd_build` already
+moves junctions off the line). So the firmware treats "on the line" as
+"has a twin in the next parcel" and asks for the entry.
+
+**Fix** (osm2clarion fork, branch `poland-eu2011`): `lev_graph.build_level`
+places a node that no side neighbour parcel holds at 1..2046 (`inner`);
+the node order uses the placed coordinates, as the record encoder sorts
+by them. `card_check` counts `inner nodes on a parcel line` per level and
+fails on any.
+
+**After the fix** (levels 4 and 5 rebuilt with `build.py --only coarse`, 51
+min; the level-1/2 tiles come out byte-identical, so `--from master`
+finishes the card; fork commit d9fa2aa):
+
+| Test in leaf-hu-emulator | Before | After |
+|---|---|---|
+| Car driven 700 m and stopped in Szczecin (53.4329, 14.54) | restart, 2 of 2 | no restart; `PRESRCH OSIDE` logged 6 times, map shows Plac Rodła, name bar MARSZAŁKA JÓZEFA PIŁSUDSKIEGO |
+| Szczecin → Rzeszów (50°02'29" N, 21°59'56" E) | restart | 492 mi, 7:42, fastest route plus two alternatives drawn |
+
+Not done: a run of the other 74 nodes' places (they are gone from the
+file, so there is nothing left to drive to), and the real car.
+
+Debug recipe worth keeping: break at `0x8805259c` with `wdt=off`, read the
+EXCEPTION_RECORD at `r4` (+0 code, +0xc address, +0x18 fault address) and
+the CONTEXT at `r5` (+4 PR, then MACH, MACL, GBR, R0–R15, PC, SR).
+
+## Addendum 2026-12-09: charging stations from OSM in REFER002 (L2 round trip, L4 in leaf-hu-emulator)
+
+Question: can the Poland card list charging stations? The 2011 European
+card has 880 in 15 countries and none in Poland (M4.85). This closes the
+open ends of M4.85 and M5.79 (record body, index key, a station at its own
+position). Code: osm2clarion fork, branch `poland-eu2011`, commit d381942
+(`tools/ev_point.py`, `tools/extract_ev.py`, `tools/addr/build_ev.py`,
+build step `ev`).
+
+**Format** (measured on the 15 factory files; no vendor bytes here):
+
+| Part | Layout |
+|---|---|
+| File | a cut-down REFER001 POINT file, stored plain: main frame header at 0x1000 with no trie, 24-byte rows at 0x1100, slot 15 nearby tree, slot 7 definition region (0x300 B), FACILITY frame (1000 a block), INFORMATION frame (200), two tail tables |
+| Row | ladder (≤5 halfwords, ffff-padded), ffff, detailed code, category 0x77, ffff, language<<8, record index |
+| Nearby tree | REFER001's, table flag word 0x8c00, leaf entry 9 halfwords: the 16 bytes of REFER001 plus the detailed code; a leaf is in x, y, name order |
+| FACILITY record | REFER001's with 11 field lengths in its header (the dictionary's: area code, category, sub-category, detailed code, index, facility name, address, dndc-id, xy-coordinates, point of arrival, tie-up parking), the detailed code after the sub-category, and two halfwords after the address; tel pair = (0, INFORMATION index) |
+| INFORMATION record | length, 8 field lengths (postcode, telephone, extended string, installed facility, user limitation id, parking capacity, plug info, image info), fields |
+| Plug info | count, then (code, outlets) pairs |
+| COORD001.DAT | at 0x1000: 0, size in halfwords, areas, 7, 0; per area a 48-bit mask with one bit (area n = bit n from the top) and a box of four parcel codes; trailer 0, size, 0 |
+
+`ev_point.assemble(ev_point.Stations(file))` returns each of the 15 factory
+files byte for byte (880 records).
+
+**Codes, read off the unit's own screens** (leaf-hu-emulator, eight test
+stations near Wrocław with varied fields):
+
+| Field | Value | Charging Station Info shows |
+|---|---|---|
+| plug code | 0x0601 | Quick charge |
+| plug code | 0x8697, 0x8698, 0x8699 | Domestic connector |
+| plug code | 0x86ff | 3-pin blue industrial connector |
+| detailed code | 0x205, 0x215 | quick-charger icon in the list and on the map (0x211: plug icon) |
+| extended string `A B;` | A = 1 quick, 3 normal; B = 1 / 2 / 3 | Charging Fee: Charge-free / Charged / nothing |
+| extended string `&n` | 1 | Open 24 hours: Yes (3: nothing) |
+
+Not decoded: the difference between 0x8697, 0x8698 and 0x8699; the five
+other marks of the extended string (`@ * ! % ?`, empty in all 880 factory
+strings); the `items` bytes 574 factory records carry (ours carry none);
+0x8600, 0x8601 and 0x0600 were built but their screens not looked at.
+
+**Poland.** `extract_ev.py` on the OSM extract: 2,608 stations a 2011 Leaf
+can use (228 with CHAdeMO), 517 left out (CCS or Tesla only, private), 163
+twins within 25 m. `build_ev.py`: 2,594 on a road (14 have none in or around
+their parcel), 1,973 named, 225 quick; `REFER002/POINT021.DAT` 670,464 B,
+COORD001 lists 16 areas. The file is new on the card: `fatedit` creates it
+and `drstr_refresh` now adds its row to DRSTR001.DAT.
+
+**In leaf-hu-emulator** (card built by `build.py --from ev`, car in Wrocław):
+
+| Step | Result |
+|---|---|
+| MENU → Destination → Charging Station → Near Current Location | list of 100, nearest QWELLO 650 yd; plug icons on the map |
+| station icon | Charging Station Info: GREENWAY, Domestic connector, 1 Stations |
+| station row | "GREENWAY Set as new destination.", route 1.2 mi, 0:08 |
+
+Not tested: Near Destination, Show Along Route, the low-battery prompt, the
+range display, the real car. A station without a name lists as "Charging
+Station". Normal sockets are all written as Domestic connector, whatever
+OSM says (Type 2, Type 1, household).
