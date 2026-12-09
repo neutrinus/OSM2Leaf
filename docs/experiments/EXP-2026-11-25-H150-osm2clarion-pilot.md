@@ -349,3 +349,69 @@ Not tested: Near Destination, Show Along Route, the low-battery prompt, the
 range display, the real car. A station without a name lists as "Charging
 Station". Normal sockets are all written as Domestic connector, whatever
 OSM says (Type 2, Type 1, household).
+
+## Addendum 2026-12-09 (2): map version on screen, woods and parks from OSM (L4 in leaf-hu-emulator)
+
+Two questions from the owner. Code: osm2clarion fork `main`, commits 06fe7c1
+(`make_mmain.py --map-year`, `[build] map_year`) and 7ba1461
+(`tools/green_areas.py`, build step `green`). Emulator: leaf-hu-emulator
+`clarion-qy7`, anon flash, card = Poland build with map code, consent and
+audio patches.
+
+**Where "Map Version: 11-12YEAR" comes from.** MENU > Information >
+Navigation Version shows that line for the 2011 European card.
+
+| change on the card | line on screen |
+|---|---|
+| none | `11-12YEAR` |
+| `HDD_INFO.TXT` line 3 `02-110100-00` -> `02-260100-00`, line 5 `11-05` -> `27-05` (file copy) | `11-12YEAR` |
+| line 3 also in the raw copy at card offset 0x06000000 | `11-12YEAR` |
+| year of all 102 plain UTF-16BE `DATA VERSION 11/06/27/01` stamps -> 26 | `26-27YEAR` |
+| year 26 in `MMAIN001.DAT` only (stamp at file offset 0xe0), the other 101 back at 11 | `26-27YEAR` |
+
+So the unit prints the stamp year of `MMAIN001.DAT` and that year plus one;
+`YEAR` is a UI string (UTF-16LE table in a card file, next to "Map
+Version:"). With the MMAIN year at 26 and every other file at 11 the map,
+names and roads draw (Wroclaw) and a 232 mi route computes. The text is
+not held in RAM as a string while the screen shows (a 256 MiB RAM dump has
+no `11-12`), so the formatter was not located by search; the one Navi
+reader of `HDD_INFO.TXT` found, fn 0x004e7b8c (called from 0x004dd15a with
+`\SystemSD\` then `\UserSD\`, six lines into a struct), compares the two
+cards' files for the update check and does not feed this line. This
+corrects the note in osm2clarion `docs/QY7-UNIT.md` that MMAIN001.DAT is
+read for its length only. Not tested: the real car (whether a changed year
+triggers any one-time "new map" handling against SRAM).
+
+**What the 2011 background holds, and replacing its green areas.** Decoding
+section 1 of a factory tile with osm2clarion `bg_decode.py` (it reads
+X08-02 records; tile and records rebuild byte for byte, 20 of 29,438
+records of one cell excepted): layer 3 = wood 01a, heath 01b, park 01d;
+layer 7/8/9 water; layer 0 area fill 02b; layers 5, 10, 11 lines; layer 25
+labels and icons. Level-1 shapes of layer 3 carry type 0xc1xx, level-2
+0x50xx. A parcel of bare land has a record with no layer table (875 of
+27,624 level-1 records in B48R050R).
+
+`green_areas.py` replaces layer 3 in every level-1 and level-2 parcel
+wholly inside relation 49715 with OSM woods (landuse=forest,
+natural=wood), heath and parks (leisure=park, garden, golf_course;
+landuse=village_green, cemetery); meadows and grass are left out. Result
+for Poland:
+
+| cell | records | redrawn | outside | shapes before | shapes after | tile bytes before -> after |
+|---|---|---|---|---|---|---|
+| B48R050R | 29,438 | 23,053 | 6,385 | 4,751 | 230,321 | 53,915,392 -> 73,653,760 |
+| B48R058R | 69,629 | 27,155 | 42,474 | about 48,400 | 229,194 | 116,309,504 -> 133,071,104 |
+| B50R050R | 53,779 | 5,776 | 48,003 | 2,321 | 56,068 | 38,950,656 -> 43,486,976 |
+| B50R058R | 65,773 | 12,192 | 53,581 | 8,890 | 67,206 | 39,139,328 -> 44,545,280 |
+
+("shapes before" counts layer-3 shapes of the redrawn parcels; the
+B48R058R figure includes a pilot pass over Dolnoslaskie.) OSM extract:
+533,155 polygons, 13 min; apply about 10 min; `shape_index.py verify` 0
+problems on all four tiles afterwards. In the emulator the new woods and
+parks draw at 1/4 mi and 1/2 mi (Wroclaw: Park Szczytnicki and the green
+west of it; Kampinos: wood edges and clearings where the card had one
+blob), and a route Kampinos -> Rzeszow computes (232 mi, 3:56). From 1 mi
+or 2 mi out the map draws levels 3 and up from `LEV3456R.DAT`, which keep
+the card's shapes. Not done: water and built-up land from OSM, the coarse
+levels, parcels that cross the border (they keep the 2011 layer), names of
+new parks, the full `card_check` run on this card, the real car.
