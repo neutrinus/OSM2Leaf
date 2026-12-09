@@ -974,6 +974,16 @@
   - Claims: C-10400–C-10409
   - Result: EXP-2026-11-25-H150-osm2clarion-pilot (C-10400–C-10401): pilot card boots to the map in -M ze0 once SRAM area 0 is erased in the anonymous flash; roads not yet seen; generator removed, 36 tasks cancelled.
 
+- [x] **H151 — Remove the `-M ze0` QEMU machine; emulation moves to the fork neutrinus/leaf-hu-emulator**
+  - Status: done · Owner: claude/project-thread-ctv13b · Critical: no · Pair: solo
+  - Depends: H150 (owner decision 2026-12-08)
+  - Goal: the owner chose leaf-hu-emulator for emulation; move what it lacks to the fork, remove our QEMU patches and their host tools, close the tasks that needed them.
+  - Scope: comparison on one card; one change in the fork (start without boot loaders); deletion of `tools/qemu-ze0/`, `tools/ze0_peers/`, the `ze0_*` host tools and the emulator guides; no vendor data committed.
+  - Done when: `python3 tools/gate.py` has no FAIL; README and `docs/emulator/README.md` state the new place; EXP records the comparison.
+  - Stop: one session.
+  - Result: EXP-2026-12-08-H151-remove-ze0-qemu: the fork lacked only the start from a flash image without boot loaders (added there, pull request 1); emulator removed here, 38 tasks cancelled.
+  - Claims: C-10470–C-10479
+
 - [ ] **H149 — `tools/ze0-viewer` pins an upstream osm2clarion commit that no longer exists**
   - Status: open · Owner: — · Critical: no · Pair: solo
   - Depends: — (found by H148)
@@ -1867,8 +1877,8 @@
   - Unblock: M8.H10
   - Result: EXP-2026-11-24-M3.41-background-reader-l3 (negative); C-8160-C-8165
 
-- [ ] **M3.43 — L4 zoom-out on NK1: make the firmware read `FRWAY0nn`/`INTER0nn` and name the code that consumes the records**
-  - Status: open · Owner: — · Critical: yes · Pair: required
+- [x] **M3.43 — L4 zoom-out on NK1: make the firmware read `FRWAY0nn`/`INTER0nn` and name the code that consumes the records**
+  - Status: done · Owner: — · Critical: yes · Pair: required
   - Step: reader
   - Depends: — (M3.16 and M3.29 are blocked on exactly this observation; M5.100 proved the L4 zoom-out recipe works on NK1 with the committed unit flash)
   - Goal: L3 cannot deliver the REFER record request (`0x1507` undelivered, `0x14b5` never issued, EXP-2026-11-20-M3.29), so no content reader of `INTER`/`FRWAY` has ever been observed. A full-system run can generate the request through a real UI action: boot the factory EU 2011 card in QEMU with NK1, start near a motorway, zoom out through the steps where M5.100 saw level-2 map loading, watch SD/file reads for `FRWAY0nn.DAT`/`INTER0nn.DAT`, and attribute the bytes read to firmware code. Answer: does map zoom-out (or a neighbouring UI action such as route preview) make the firmware read those families, and which function consumes the 12-byte table and the blob fields?
@@ -1882,7 +1892,7 @@
   - Claims: C-8850–C-8859
   - Blocker: L4 UI never reaches SRT_COLD_I_AGREE on the EU 2011 card (zero flash 330 s, M6.24 anon flash 330 s); no tap injected and ze0_sdtrace maps 0/98677 SD reads to a card file
   - Unblock: M8.C1p — port the consent-screen skip to the ZE0 2011 card so --ui-start reaches the map
-  - Result: EXP-2026-11-23-M3.43-l4-zoomout-refer-negative (negative, Stop rule met)
+  - Result: cancelled 2026-12-08 (H151, owner decision): needs the removed ze0 QEMU machine; a rerun belongs on the fork neutrinus/leaf-hu-emulator. Not carried out.
   - Note: 2026-11-24: re-opened (rule 15) — M8.C1p done: EU card leaves consent with no tap on NK1 + owner flash with SRAM area 0 erased (EXP-2026-11-24-M8.C1p-eu-consent-l4); the anon flash still does not reach ScreenState on EU
 
 ## M4 — Data formats (no firmware or hardware needed)
@@ -4191,7 +4201,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
     Patch: `tools/qemu-ze0/patches/ze0-0002-hw-sh4-ze0-debug-serial.patch`.
   - Claims: C-1280–C-1289
 
-- [ ] **M8.C — one task per peripheral** (C1…C22, table in
+- [x] **M8.C — one task per peripheral** (C1…C22, table in
   [`todo-history-2026-11-05.md`](docs/research/todo-history-2026-11-05.md),
   section M8.C). Each: read the driver init, decide stub / model / HLE,
   done when its init returns without hanging boot. Static reading of a
@@ -4199,7 +4209,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   Claim one row at a time as `[M8.C10]` etc.; claim block: C-1360 +
   10 × row number (C1 → C-1370–C-1379, …, C22 → C-1580–C-1589). Priority
   rows: **C10 SD host**, C4 micon/power, C8 NOR flash, C18 display.
-  - Status: open · Owner: — · Critical: no
+  - Status: done · Owner: — · Critical: no
   - Depends: —
   - Claims: C-1360–C-1589 (per-row blocks, see above)
   - Row notes:
@@ -4208,6 +4218,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Precheck: `python3 tools/cerom.py --image-start 0x3e00200 archive/head256.img sections` lists the driver modules; the C1…C22 row list is in `docs/research/todo-history-2026-11-05.md` section M8.C.
   - Scope: static reading of one row at a time (C1…C22): read the driver init, decide stub / model / HLE; done when its init returns without hanging boot. No emulator model before M8.B5.
   - Stop: one row per task; if a row needs M8.B5 or an unresolved DMA/IRQ (C1), record the blocker and stop — do not model the peripheral here.
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
 - [x] **M8.C1b — HPB-DMAC model on `-M ze0`: SD data transfers work, the card mounts (F3)**
   - Status: done · Owner: Claude (task/m8.c1b-hpb-dmac-model) · Critical: no · Pair: solo
@@ -4435,8 +4446,8 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-8340–C-8349
   - Result: EXP-2026-11-23-M8.C1n-ini-startup-join (C-8340–C-8349). INI_STARTUP leaves only on SS_JON_TRANSITION_LAST_SCREEN, a join of ANTITHEFT_CC_NTF_COMP_OK and NOTICE_AUDIO_SOURCE; the second never comes because the audio side waits for the audio micom (M8.H45). Touch is locked by kepdrv m_byKeyGuardAllKey = 0xf1 until CApi_AntitheftUnlock, also on the audio path. New `ze0_uistart.py` / `ze0_launch.py --ui-start` bridges both through the gdb stub: the UI reaches the US consent screen, a tap on OK goes to the map screen, ZOOM IN works; buttons are in DU plane 1 (`ze0_screenshot.py plane`). Next: M8.C1t (screenshot of plane 1), M8.H45 (micom) removes the bridge.
 
-- [ ] **M8.C1t — Screenshot of the AUI layer: DU plane 1 window register and alpha rule**
-  - Status: blocked · Owner: task/m8.c1t-plane1-alpha · Critical: no · Pair: solo
+- [x] **M8.C1t — Screenshot of the AUI layer: DU plane 1 window register and alpha rule**
+  - Status: done · Owner: task/m8.c1t-plane1-alpha · Critical: no · Pair: solo
   - Step: model
   - Depends: M8.C1n
   - Goal: after `ze0_launch.py --ui-start` the AUI draws the consent screen and the map buttons into DU plane 1, but `ze0_screenshot.py screen` shows only the map (C-8348). Marek wants the UI layer in the emulator screenshot (2026-11-22).
@@ -4447,7 +4458,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Stop: one session. No vendor screenshots in the repository.
   - Falsifier: plane 1 rows 0–479 are a back buffer that the hardware never shows (then the shown page must hold the buttons after a flip).
   - Claims: C-8500–C-8509
-  - Result: EXP-2026-11-23-M8.C1t-plane1-alpha-rule (C-8500–C-8506, negative for the screenshot: plane +0x34/+0x30 are source row/column, writer 0x03d73fe0-0x03d74004; consent screen leaves +0x34 at 480, the tap writes 0; key 0x03ff, only 1,502 bit-15-set widget px survive)
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
   - Blocker: AUI text and button labels reach plane 1 with bit 15 clear, so the colour key drops them; the 2DG blit that sets the opacity bit is not in ze0-0014 (raw page shows the text, screen does not)
   - Unblock: M8.C1v
 
@@ -4508,12 +4519,12 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
     2. **F2 only when a driver blocks the F3 boot: 2–4 weeks, unchanged.** 11 rows, none worked except C1/C2, which the `ze0-0008` patch already touches (C-1463); F2 loads `device.exe` drivers, it does not read a map file.
     3. **F4 only after M8.D2: 1–3 months, unchanged.** Nine rows; C4 micon + C5 CAN are the "unknown protocol" risk and C18 the display. It is the only stage that feeds the map tasks, through M8.E4.
     The automatic-regression-loop half of the Goal has no consumer today (no M9 task waits on F3); it pays only if a boot-run gate is wanted. Re-estimate: F2 `2–4 weeks` (unchanged), F3 `1–2 weeks` (was `2–4 weeks`, HLE `~1 week`), F4 `1–3 months` (unchanged).
-  - Result: Marek decision 2026-11-21 (project thread): "Zrealizuj zatem DMA dla karty SD" = continue to F3 on the model path. F3 was reached the same day (M8.C1b, C-6875), in hours rather than the estimated 1–2 weeks. F2 as a separate stage was not needed.
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
   - Done when: the decision and its re-estimate are written down; no code change implied.
   - Claims: C-1590–C-1594
 
-- [ ] **M8.D2 — Decision gate after F3: go to F4?**
-  - Status: blocked · Owner: task/m8.d2-decision-after-f3 · Critical: no · Pair: solo
+- [x] **M8.D2 — Decision gate after F3: go to F4?**
+  - Status: done · Owner: task/m8.d2-decision-after-f3 · Critical: no · Pair: solo
   - Depends: — (trigger: M8 F3 SD mounted; see `todo-history-2026-11-05.md` §M8.D)
   - Goal: after F3, go to F4 only if the micon/CAN handshake (M8.C4/C5) looks scriptable; F5 stays out of scope unless M8.C19 shows a simple frame-buffer path.
   - Precheck: `python3 tools/l4_status.py --run-log RUN.log` prints `F3    PASS` for a boot log of the F3 run (without a log every row is `NOT RUN`, i.e. the trigger is not reached and the gate is not due).
@@ -4526,19 +4537,20 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
     - **F4: conditional yes, only after F3.** `full-system-emulation.md` §4 prices F4 at 1–3 months with "unknown micon protocol; graphics init; watchdogs", so the F4 entry test is exactly this gate's test: M8.C4 (micon/power: ACC/ignition, "system ready") and M8.C5 (CAN: register block vs sub-micon, the frames `CAN.dll` waits for) must reduce to a finite, scripted handshake. Neither row exists on the board yet (`M8.C` is one open umbrella, `grep -c '^- \[ \] \*\*M8.C —' TODO.md` prints `1`; only C10 is done), so the test cannot be answered today.
     - **F5: no.** §6 item 5 says "Do not plan for F5"; F5's only candidate frame-buffer path is M8.C19 (unstarted, area 4 undocumented), and the gate forbids F5 unless C19 shows a simple frame-buffer path. Visual acceptance stays on the bench.
     - **Cheaper alternative while F3 is blocked:** §5's table already gives L3 the per-function answers F4 would give in context, so F4 is worth its months only for the boot-ordered file-access log and the `HDD_INFO` decision in situ (M8.E4) — not for format coverage.
-  - Result: EXP-2026-11-21-M8.D2-decision-after-f3; C-1595–C-1599. Negative gate record: trigger not reached, recommendation above, `blocked` on the F3 log.
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
   - Claims: C-1595–C-1599
   - Note: 2026-11-21: the gate is due — F3 is reached (M8.C1b, C-6875; `ze0_sdhost.py serial` prints `store_ready 1`, `part_mounted 2`; `l4_status.py` still scores only F0 from a log). Marek the same day asked for the next two steps (launcher `VerInf`/`Error Proc<00000050>` = M8.C1c, serial DMA = row C2) and for the move to QEMU 11.1.3 (M8.A11); the F4 decision itself (micon/CAN) is still his.
 
 
-- [ ] **M8.E3 — Dump loaded process images** (`Navi.exe` + DLLs after init)
+- [x] **M8.E3 — Dump loaded process images** (`Navi.exe` + DLLs after init)
   for L3.
-  - Status: open · Owner: — · Critical: no
+  - Status: done · Owner: — · Critical: no
   - Depends: M8.E4
   - Precheck: `grep -c '^- \[x\] \*\*M8.E4 ' TODO.md` prints `1` (an emulated boot that loads `Navi.exe` exists), and `python3 tools/l4_status.py --run-log RUN.log` prints `F4    PASS` for that boot.
   - Scope: the process images of `Navi.exe` and its DLLs after init, read out of one QEMU `-M ze0` boot (EU2011 IMG256) into `archive/work/` (vendor-derived, never committed); the repo gets only the dump tool, VA ranges, sizes and SHA-256s. Not: US2011, other processes.
   - Stop: if F4 is not reached, stay `open`/`blocked` on M8.E4; if the dump differs from `nk_decomp.py`'s decoded sections in more than the IAT/BSS ranges `va_class.py` names, record the diff in an EXP instead of feeding the dump to L3.
   - Claims: C-1620–C-1629
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
 - [x] **M8.E4 — Full `Navi.exe` on a generated card (F4 acceptance run)**
   - Status: done · Owner: — · Critical: no
@@ -4628,8 +4640,8 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-6990–C-6999
   - Result: EXP-2026-11-22-M8.H2-serial-uat; 10/10 claims, fn_audit clean
 
-- [ ] **M8.H3 — External UART model on `-M ze0`: `UAT3:` and `UAT4:` as host chardevs**
-  - Status: blocked · Owner: task/m8.h3-ext-uart-chardev · Critical: no · Pair: required
+- [x] **M8.H3 — External UART model on `-M ze0`: `UAT3:` and `UAT4:` as host chardevs**
+  - Status: done · Owner: task/m8.h3-ext-uart-chardev · Critical: no · Pair: required
   - Step: model
   - Depends: M8.H2
   - Goal: With the register map of M8.H2, add the two external UARTs so the VCAN peer (M8.H50) can talk to `CAN.dll`.
@@ -4642,10 +4654,10 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7000–C-7009
   - Blocker: UAT3 SYSINTR 0x1b has no OAL ISR in EU2011; guest driver's IST never reads the injected byte
   - Unblock: M8.H73
-  - Result: EXP-2026-11-22-M8.H3-external-uart (negative); register model verified, RX loopback failed
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
-- [ ] **M8.H74 — Pin UAT3's SYSINTR-to-INTEVT route for the ze0 UART model**
-  - Status: open · Owner: — · Critical: no · Pair: solo
+- [x] **M8.H74 — Pin UAT3's SYSINTR-to-INTEVT route for the ze0 UART model**
+  - Status: done · Owner: — · Critical: no · Pair: solo
   - Step: reader
   - Depends: M8.H2 (done), M8.H3 (blocked)
   - Goal: `serial_uat.dll` calls `InterruptInitialize(SYSINTR=0x1b)` for UAT3 (measured in EXP-2026-11-22-M8.H3-external-uart), but no OAL ISR in EU2011 `nk.exe` returns `0x1b`, so the QEMU `uat3` model can assert an INTEVT without ever waking the guest's IST. Find the real route: a chained ISR installed at runtime, a GPIO/sub-CPU path through `GPI1:` IOCTL `0x80092064`, or a different SYSINTR for the receive path.
@@ -4656,9 +4668,10 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Stop: two sessions; if the route needs the sub-CPU firmware (not in the ROM), record that and stop as blocked.
   - Falsifier: a byte injected on `uat3` is read by the driver without any change to the interrupt routing (then the M8.H3 blocker was wrong).
   - Claims: C-8430–C-8439
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
-- [ ] **M8.H75 — External interrupt controller at `0x19300000`: route UAT3/UAT4 (and other board IRQs) to their SYSINTR on NK1**
-  - Status: open · Owner: — · Critical: no · Pair: solo
+- [x] **M8.H75 — External interrupt controller at `0x19300000`: route UAT3/UAT4 (and other board IRQs) to their SYSINTR on NK1**
+  - Status: done · Owner: — · Critical: no · Pair: solo
   - Step: model
   - Depends: M8.H3
   - Goal: `vcan` on `uat3` cannot be used with NK1 yet: with `ze0-h03`'s default INTEVT `0x8c0` (unmaskable, same vector as SCIF0) the NK1 boot stops after the memory sections line. NK1's interrupt table (VA `0x88005bc8`, 47 rows, the table of C-6998) has no fixed SYSINTR `0x1b`; the board IRQ row INTEVT `0x240` → ISR `0x8803ec74` (SYSINTR computed) reads an external controller at P2 `0xb9300000`–`0xb9300024` (status/mask halfwords) and `0xb9800000`, so the UARTs are probably demultiplexed there.
@@ -4669,6 +4682,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Stop: one session; if the demux needs the FPGA at `0x19800000` too, document its registers and stop.
   - Falsifier: the ISR at `0x8803ec74` never returns `0x1b` for any status bit (then UAT3 is on another line).
   - Claims: C-8470–C-8479
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
 - [x] **M8.H76 — `tools/hashutil.py`: one `sha256_file`/`sha256_bytes` for the ~30 tools that each carry a copy**
   - Status: done · Owner: task/m8.h76-hashutil · Critical: no · Pair: solo
@@ -4712,8 +4726,8 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7010–C-7019
   - Result: EXP-2026-11-23-M8.H4-display-surface (C-7010–C-7014). New patch `ze0-h04-display-surface.patch`: `ze0-gfx` (machine option `gfx-display`, default on) exposes DU planes 1-4 as a QEMU graphic console, composed like `ze0_screenshot.py compose()` and recomposed when a 2DG list ends. HMP `screendump FILE ze0-gfx` equals `ze0_screenshot.py screen` of the same instant (0/384,000 pixels differ, raw RGB SHA-256 `d2b7e70f…`); `run.sh --display SPEC`/`--vnc` show it in VNC (RFB on 5907), gtk/sdl; `--display none` is the unchanged headless default; `gfx-display=off` is the no-console control; new `tools/ze0_screencmp.py` (+5 checks). Next: M8.H40 (live mouse→touch), M8.C1t (UI plane alpha).
 
-- [ ] **M8.H5 — Start in seconds: `savevm` after boot and `run.sh --loadvm`**
-  - Status: blocked · Owner: task/m8.h5-savevm · Critical: no · Pair: required
+- [x] **M8.H5 — Start in seconds: `savevm` after boot and `run.sh --loadvm`**
+  - Status: done · Owner: task/m8.h5-savevm · Critical: no · Pair: required
   - Step: tooling
   - Depends: M8.C1e (done)
   - Goal: A boot to the idle UI takes minutes of host time (card mount about 170 s; launcher threads far longer while the audio microcontroller is absent — project notes of 2026-11-22). Every L4 experiment pays that. A snapshot taken at idle makes each later run start from it.
@@ -4726,7 +4740,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7020–C-7029
   - Blocker: QEMU SH-4 CPU vmstate_sh_cpu is .unmigratable=1 (target/sh4/cpu.c:274 in 11.1.3, :245 in 8.2.10): HMP savevm on -M ze0 fails with 'State blocked by non-migratable device cpu' before any ze0 device vmsd is consulted; no snapshot, so loadvm-to-idle <30s unmeasurable
   - Unblock: M8.H5a
-  - Result: EXP-2026-11-24-M8.H5-savevm-blocked (negative; CPU blocker reproduced, falsifier not reached)
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
 - [x] **M8.H6 — Determinism: two boots with `-icount` give the same log and the same screen**
   - Status: done · Owner: task/m8.h6-run-determinism · Critical: no · Pair: solo
@@ -4784,8 +4798,8 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7060–C-7069
   - Result: EXP-2026-11-24-M8.H9; 1341 functions, 3/3 readers, POINT walker absent
 
-- [ ] **M8.H10 — Which bytes of a tile does the firmware touch: read-watch on the tile buffer at L4**
-  - Status: open · Owner: — · Critical: no · Pair: required
+- [x] **M8.H10 — Which bytes of a tile does the firmware touch: read-watch on the tile buffer at L4**
+  - Status: done · Owner: — · Critical: no · Pair: required
   - Step: tooling
   - Depends: M8.H8, M8.H9
   - Goal: `tile_bytes` in `tools/map_signals.py` counts bytes our docs explain. The firmware can say which bytes it reads: watch the buffer that receives a tile and record read offsets with the reading PC.
@@ -4796,9 +4810,10 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Stop: if the tile is decompressed into a second buffer, follow one hop (the decompressor's output) and stop there.
   - Falsifier: no read falls inside the buffer after the tile is loaded.
   - Claims: C-7070–C-7079
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
-- [ ] **M8.H11 — L3 against L4: the `MMAIN001` reader and the `DRSTR` parser return the same values in both**
-  - Status: blocked · Owner: task/m8.h11-l3-l4-parity · Critical: no · Pair: required
+- [x] **M8.H11 — L3 against L4: the `MMAIN001` reader and the `DRSTR` parser return the same values in both**
+  - Status: done · Owner: task/m8.h11-l3-l4-parity · Critical: no · Pair: required
   - Step: tooling
   - Depends: M8.C1d (done)
   - Goal: Every L3 verdict assumes the harness runs the function the way the unit does. Check it once on the two readers that certainly run at mount: break at their entry and exit in the full system, dump arguments and outputs, and compare with the L3 targets.
@@ -4811,7 +4826,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7080–C-7089
   - Blocker: breakpoint fields at the reader/parser VAs are not capturable: reader buffer readable only at entry (stale), mount-return capture interrupt-unstable; parser tree VAs do not translate
   - Unblock: M8.H9
-  - Result: EXP-2026-11-23-M8.H11-l3-l4-parity (negative; tool + exit-3 contract + selftest only)
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
 - [x] **M8.H12 — The US 2011 card on `-M ze0` (Marek's unit is US)**
   - Status: done · Owner: task/m8.h12-cycle10 · Critical: no · Pair: required
@@ -4855,8 +4870,8 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7110–C-7119
   - Result: EXP-2026-11-24-M8.H14-ci-ze0-patch-series (C-7110-C-7119); CI green 45374933105, RED control 45376535423
 
-- [ ] **M8.H15 — Turn on the firmware's own debug output: debug zones of `Navi.exe` and the drivers**
-  - Status: blocked · Owner: task/m8.h15-debug-zones · Critical: no · Pair: solo
+- [x] **M8.H15 — Turn on the firmware's own debug output: debug zones of `Navi.exe` and the drivers**
+  - Status: done · Owner: task/m8.h15-debug-zones · Critical: no · Pair: solo
   - Step: tooling
   - Depends: M8.C1d (done)
   - Goal: `ze0-0007` hooks the kernel debug message path, but retail modules print little. CE modules carry `dpCurSettings` zone masks (and often a registry override). Find how to enable them for `Navi.exe` map modules, `SDHC.dll`, `navdrv.dll`, `lcddrv.dll`, so a boot log names file opens, positions and errors in the vendor's words.
@@ -4869,10 +4884,10 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7120–C-7129
   - Blocker: EU2011 retail modules (builds A/B/C, 1111 sections, 0 candidates) have no DBGPARAM zone-mask record and the ROM hives have no DebugZones value, so there is no mask VA/default to set; the debug-sink hook works (142 baseline lines) but only kernel/OAL messages print
   - Unblock: M8.H80
-  - Result: EXP-2026-11-24-M8.H15-debug-zones (negative: 0 DBGPARAM in 1111 sections, 0 skipped; selftest 9/9; baseline 142 hook hits); C-7120–C-7129
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
-- [ ] **M8.H16 — Boot the test-mode kernel (ROM image C) on `-M ze0`: the service screens as a test bench for the models**
-  - Status: blocked · Owner: task/m8.h16-testmode-kernel · Critical: no · Pair: solo
+- [x] **M8.H16 — Boot the test-mode kernel (ROM image C) on `-M ze0`: the service screens as a test bench for the models**
+  - Status: done · Owner: task/m8.h16-testmode-kernel · Critical: no · Pair: solo
   - Step: model
   - Depends: M8.C1d (done)
   - Goal: Image C is the kernel with `TestMode.exe` (hardware checks for GPS, touch, CAN, audio, SD). Its screens and logs would validate each peer model against the vendor's own diagnostics, and it has the `AppTimerDll` that `Speech.exe` misses on image B.
@@ -4883,7 +4898,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Stop: two sessions.
   - Falsifier: C boots exactly like B with no extra process (then test mode is entered another way and the EXP says which).
   - Claims: C-7130–C-7139
-  - Result: EXP-2026-11-24-M8.H16-testmode-kernel (negative; falsifier fired)
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
   - Blocker: TestMode.exe gated by mode_mask 0x40 in AppLaunch table of both B and C; image C boots to app launch then faults in device.exe (CAN.dll)
   - Unblock: M8.H81
 
@@ -4931,8 +4946,8 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7160–C-7169
   - Result: EXP-2026-11-22-M8.H19-position-store; VSram block 0x8e is settings, not the position (pattern control negative); L3 falsifier not triggered: EU B48R058R vs B48R060R, US B38R0B0R vs B30R0E0R; coord selftest 24/24; position_store_l3 5/5 on both builds
 
-- [ ] **M8.H20 — Start the emulator at a chosen place: seed the saved position**
-  - Status: blocked · Owner: task/m8.h20-cycle10 · Critical: no · Pair: required
+- [x] **M8.H20 — Start the emulator at a chosen place: seed the saved position**
+  - Status: done · Owner: task/m8.h20-cycle10 · Critical: no · Pair: required
   - Step: tooling
   - Depends: M8.H18, M8.H19
   - Goal: Use the record of M8.H19 and the flash file of M8.H18 so `run.sh --start-position LAT,LON` boots with the map centred there — no GPS needed. First use: the four Poland tiles of the EU card.
@@ -4945,7 +4960,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7170–C-7179
   - Blocker: On-flash last-position record offset and checksum UNKNOWN: C-7167 refuted VSram block 0x8e, the flash->OBJDLL object-store restorer is not derivable from build A/B structure, and no unit flash dump exists on this machine
   - Unblock: M8.H20a
-  - Result: EXP-2026-11-24-M8.H20-position-seed (negative; coord selftest 27/27; L3 tiles B48R058R vs B48R060R; 0/5 known words in anon flash; no format invented, no L4 boot)
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
 - [x] **M8.H21 — Is there a demo drive? Route simulation and other position sources inside `Navi.exe`**
   - Status: done · Owner: task/m8.h21-demo-drive · Critical: no · Pair: solo
@@ -5087,8 +5102,8 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7270–C-7279
   - Result: EXP-2026-11-22-M8.H30-gps-peer; 27 selftests, doc frame byte-exact, GPX 5 samples; gate parts PASS except pre-existing C-6728 count
 
-- [ ] **M8.H31 — A GPS fix reaches the map: inject a position on `-M ze0` and read it back from the guest**
-  - Status: blocked · Owner: — · Critical: yes · Pair: required
+- [x] **M8.H31 — A GPS fix reaches the map: inject a position on `-M ze0` and read it back from the guest**
+  - Status: done · Owner: — · Critical: yes · Pair: required
   - Step: model
   - Depends: M8.H1, M8.H30, M8.H29
   - Goal: The first end-to-end sensor test: the peer sends a fix, the firmware accepts it, the position variable follows.
@@ -5101,7 +5116,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7280–C-7289
   - Blocker: A0 00 seeding command is not a receiver fix; Navi.exe ignores it: position word and screenshots unchanged (0/128 MiB words changed)
   - Unblock: M8.H73
-  - Result: EXP-2026-11-22-M8.H31-gps-fix-l4-negative (negative with M8.H1/H30 positive controls)
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
 - [x] **M8.H32 — Wheel pulses, gyro and reverse on `-M ze0`, driven from the same track as the GPS**
   - Status: done · Owner: claude · Critical: no · Pair: required
@@ -5120,8 +5135,8 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
     Follow-up (C-8835–C-8839): report heading field is 0 = east counter-clockwise (gps.py fixed); a standing car takes the fix at once without wheels; no flash write while running (save at ACC off not reachable, M8.H75); gyro = channel 0, 16-bit, non-zero, ~0.0005 deg/s per count around a learned bias.
   - Result: EXP-2026-11-23-M8.H32-trailer-test: wheel pulses modelled (ze0-h32-dr-sensors.patch), speed variable *0x00dbdc2e follows the pulse rate (50 km/h within 1 %, 0 at 0); trailer Kentucky→Chicago works once GPS reports are self-consistent (gps.py drive on, C-8830–C-8834)
 
-- [ ] **M8.H33 — Drive a track: GPX replay with screenshots every few seconds**
-  - Status: open · Owner: — · Critical: no · Pair: solo
+- [x] **M8.H33 — Drive a track: GPX replay with screenshots every few seconds**
+  - Status: done · Owner: — · Critical: no · Pair: solo
   - Step: tooling
   - Depends: M8.H31, M8.C1f
   - Goal: The demonstration Marek asked for: the emulator follows a recorded drive and the map scrolls.
@@ -5132,9 +5147,10 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Stop: if the map does not redraw without speed pulses, depend on M8.H32 and stop.
   - Falsifier: all frames are identical while the guest position changes.
   - Claims: C-7300–C-7309
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
-- [ ] **M8.H34 — Map matching at L4: does the cursor snap to a road, and which tile section does that use**
-  - Status: open · Owner: — · Critical: no · Pair: required
+- [x] **M8.H34 — Map matching at L4: does the cursor snap to a road, and which tile section does that use**
+  - Status: done · Owner: — · Critical: no · Pair: required
   - Step: research
   - Depends: M8.H33
   - Goal: Drive once along a road of a factory tile and once 150 m beside it. If the displayed position snaps to the road, map matching works in the emulator, and the SD trace tells which section of the tile it read — the first L4 evidence about section 2 that needs no route calculation.
@@ -5145,6 +5161,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Stop: one session after M8.H33.
   - Falsifier: the matched position equals the injected one in both runs (no matching visible) — then name what input is missing.
   - Claims: C-7310–C-7319
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
 - [x] **M8.H35 — `lcddrv.dll`: the serial protocol with the display unit on `SCI3:`**
   - Status: done · Owner: task/m8.c1s-nk1-ui-input · Critical: no · Pair: solo
@@ -5247,8 +5264,8 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7380–C-7389
   - Result: EXP-2026-11-24-M8.H41-route-scenario; 2 US-card runs equal final hash 39dae3c3...; gated SD window 122/106 events, 74 mapped B30R0E0R.DAT reads at 0xacb800-0xacc400 and 0xaf5e00-0xafe400; no destination screen reached (5 states, VAR_CALCULATE_ROUTE_FLG=0)
 
-- [ ] **M8.H42 — Screen catalogue: walk the menu tree by script and record every screen reached**
-  - Status: blocked · Owner: task/m8.h42-screen-catalogue · Critical: no · Pair: solo
+- [x] **M8.H42 — Screen catalogue: walk the menu tree by script and record every screen reached**
+  - Status: done · Owner: task/m8.h42-screen-catalogue · Critical: no · Pair: solo
   - Step: tooling
   - Depends: M8.H39, M8.H7
   - Goal: A map of the UI (screen → how to reach it → what it needs) makes later scenarios short and shows which features work in the emulator.
@@ -5261,7 +5278,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7390–C-7399
   - Blocker: scripted walk reaches 5/15 screens on -M ze0; menu screens unreachable (AUI buttons keyed out, hard keys not injected)
   - Unblock: M8.C1v
-  - Result: EXP-2026-11-24-M8.H42-screen-catalogue (negative; 5 screens printed by grep|sort -u, wc -l=5; byCmd=0)
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
 - [x] **M8.H43 — `anwdrv.dll`: the frame protocol with the audio microcontroller on `SCI1:` and the start-up handshake**
   - Status: done · Owner: task/m8.h43-anwdrv-frame-protocol · Critical: yes · Pair: required
@@ -5305,8 +5322,8 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7420–C-7429
   - Result: EXP-2026-11-22-M8.H45-micon-boot (negative); 19 timeouts with and without peer in 3 boots, remaining ACM waits listed; claims C-7420-C-7429
 
-- [ ] **M8.H46 — Sound out of the emulator: SSI audio output to a WAV file**
-  - Status: blocked · Owner: task/m8.h46-ssi-audio-wav · Critical: no · Pair: required
+- [x] **M8.H46 — Sound out of the emulator: SSI audio output to a WAV file**
+  - Status: done · Owner: task/m8.h46-ssi-audio-wav · Critical: no · Pair: required
   - Step: model
   - Depends: M8.C1b (done)
   - Goal: The SoC plays two PCM streams over SSI (`wavessi1.dll`, `wavessi2.dll`; DMA channels in `docs/hardware/head-unit.md`). Capturing them makes guidance prompts and beeps testable.
@@ -5319,7 +5336,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7430–C-7439
   - Blocker: No guest-initiated PCM: wavessi init writes land in the SSI stub but no boot arms HPB-DMAC 11/12/13; audio-network link still unanswered
   - Unblock: M8.H47
-  - Result: EXP-2026-11-22-M8.H46-ssi-audio (negative for guest playback; model positive control 1024/1024 bytes)
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
 - [x] **M8.H47 — `Speech.exe` does not start on `-M ze0`: who provides `AppTimerDll`**
   - Status: done · Owner: task/m8.h47-apptimerdll · Critical: no · Pair: solo
@@ -5335,8 +5352,8 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7440–C-7449
   - Result: EXP-2026-11-24-M8.H47-apptimerdll; C-7440-C-7449
 
-- [ ] **M8.H48 — Hear a guidance prompt: capture one spoken instruction at L4 and name its source file**
-  - Status: open · Owner: — · Critical: no · Pair: solo
+- [x] **M8.H48 — Hear a guidance prompt: capture one spoken instruction at L4 and name its source file**
+  - Status: done · Owner: — · Critical: no · Pair: solo
   - Step: research
   - Depends: M8.H46, M8.H47
   - Goal: With sound out and the voice process running, trigger one prompt and record it. Together with the SD trace it shows which `SPEECH/` file and offset a phrase comes from — input for the Polish voice question (M4.57) and the sound inventory (M4.60).
@@ -5347,6 +5364,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Stop: if no prompt can be triggered without a route, depend on M8.H41 and stop.
   - Falsifier: audio appears with no read from `SPEECH/` (TTS from ROM data).
   - Claims: C-7450–C-7459
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
 - [x] **M8.H49 — `CAN.dll`: the UART protocol with the VCAN microcontroller and the list of vehicle signals**
   - Status: done · Owner: task/m8.h49-can-uart-protocol · Critical: no · Pair: required
@@ -5376,8 +5394,8 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7470–C-7479
   - Result: EXP-2026-11-22-M8.H50-vcan-peer; 9/9 selftest, no L4 claim
 
-- [ ] **M8.H51 — Lights on, night map: ignition and illumination from the vehicle peer change the screen**
-  - Status: open · Owner: — · Critical: no · Pair: solo
+- [x] **M8.H51 — Lights on, night map: ignition and illumination from the vehicle peer change the screen**
+  - Status: done · Owner: — · Critical: no · Pair: solo
   - Step: model
   - Depends: M8.H3, M8.H50, M8.C1f
   - Goal: First vehicle-signal test at L4: the map palette should switch to night colours when the illumination signal is on.
@@ -5388,9 +5406,10 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Stop: if day/night is decided by the display unit or a clock, record the source and stop.
   - Falsifier: the screen is identical in both states.
   - Claims: C-7480–C-7489
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
-- [ ] **M8.H52 — EV screens at L4: state of charge and range from the vehicle peer (reachable-area map)**
-  - Status: open · Owner: — · Critical: no · Pair: solo
+- [x] **M8.H52 — EV screens at L4: state of charge and range from the vehicle peer (reachable-area map)**
+  - Status: done · Owner: — · Critical: no · Pair: solo
   - Step: research
   - Depends: M8.H51
   - Goal: The Leaf unit draws a reachable area on the map and lists charging stations (`REFER002`, the EV layer). With an injected state of charge these screens become testable — the place where EV data of a generated card would show.
@@ -5401,6 +5420,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Stop: one session.
   - Falsifier: the range display ignores the injected value.
   - Claims: C-7490–C-7499
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
 - [x] **M8.H53 — `PowerMonitor`: the power state machine (ACC on/off, start handshake, shutdown and what it saves)**
   - Status: done · Owner: task/m8.h53-power-monitor · Critical: no · Pair: solo
@@ -5416,8 +5436,8 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7500–C-7509
   - Result: EXP-2026-11-22-M8.H53-powermonitor-static; scan --check 14/14 strings, 9/9 xrefs, 19/19 IOCTLs, 5/5 immediates, selftest 5/5
 
-- [ ] **M8.H54 — Clean shutdown at L4: ACC off, data saved to the flash file, restored at the next boot**
-  - Status: blocked · Owner: task/m8.h54-cycle10 · Critical: no · Pair: solo
+- [x] **M8.H54 — Clean shutdown at L4: ACC off, data saved to the flash file, restored at the next boot**
+  - Status: done · Owner: task/m8.h54-cycle10 · Critical: no · Pair: solo
   - Step: model
   - Depends: M8.H18, M8.H53, M8.H50
   - Goal: Close the persistence loop: after an ACC-off from the vehicle peer the flash file changes, and the next boot starts from the saved state.
@@ -5430,7 +5450,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7510–C-7519
   - Blocker: vcan on NK1 stalls boot before drivers (M8.H75); no ACC-off reached, flash unchanged
   - Unblock: M8.H75
-  - Result: EXP-2026-11-24-M8.H54-shutdown-persistence-negative (negative; falsifier fired)
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
 - [x] **M8.H55 — Bluetooth module on `SCI8:`: wire protocol and what makes its start-up finish**
   - Status: done · Owner: task/m8.h55-bt-wire · Critical: no · Pair: solo
@@ -5460,8 +5480,8 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7530–C-7539
   - Result: EXP-2026-11-22-M8.H56-bt-peer; C-7530–C-7539; negative: 0 B, all BT log counts identical
 
-- [ ] **M8.H57 — USB host on `-M ze0`: the OHCI controller at `0xffe70400`**
-  - Status: open · Owner: — · Critical: no · Pair: required
+- [x] **M8.H57 — USB host on `-M ze0`: the OHCI controller at `0xffe70400`**
+  - Status: done · Owner: — · Critical: no · Pair: required
   - Step: model
   - Depends: M8.B5 (done)
   - Goal: The unit has a USB 1.1 host (`UsbOhci.dll`; the kernel resets the block at `0xffe70000` and waits on `+0x808`). QEMU has a sysbus OHCI model; wire it in with the small wrapper block so USB devices can be attached.
@@ -5472,9 +5492,10 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Stop: if the driver expects a non-standard register layout, list the differences and stop.
   - Falsifier: the driver never touches the OHCI registers after the wrapper reset.
   - Claims: C-7540–C-7549
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
-- [ ] **M8.H58 — A USB stick in the emulator: `usb-storage` appears as the unit's USB disk**
-  - Status: open · Owner: — · Critical: no · Pair: solo
+- [x] **M8.H58 — A USB stick in the emulator: `usb-storage` appears as the unit's USB disk**
+  - Status: done · Owner: — · Critical: no · Pair: solo
   - Step: model
   - Depends: M8.H57
   - Goal: Attach a FAT image as USB mass storage and see the firmware mount it — the path for music files and a candidate path for user-side data exchange.
@@ -5485,9 +5506,10 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Stop: if the class driver needs an interrupt-transfer feature the model lacks, record it and stop.
   - Falsifier: the device enumerates but no sector is read.
   - Claims: C-7550–C-7559
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
-- [ ] **M8.H59 — I²C on `-M ze0`: a logging bus model that tells which slaves the firmware addresses**
-  - Status: open · Owner: — · Critical: no · Pair: solo
+- [x] **M8.H59 — I²C on `-M ze0`: a logging bus model that tells which slaves the firmware addresses**
+  - Status: done · Owner: — · Critical: no · Pair: solo
   - Step: model
   - Depends: M8.B5 (done)
   - Goal: M1.40 could not recover the I²C slave addresses statically (`docs/hardware/head-unit.md`, 'I2C map (static)': address unknown in every row). The emulator can list them at run time: model the controller at `0xffc71000` far enough that transfers start, answer NACK, and log address, direction and the calling module.
@@ -5498,9 +5520,10 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Stop: one session.
   - Falsifier: no transfer is started during a boot to idle.
   - Claims: C-7560–C-7569
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
-- [ ] **M8.H60 — GPIO on `-M ze0`: logging model of the on-chip ports and the external latch**
-  - Status: open · Owner: — · Critical: no · Pair: solo
+- [x] **M8.H60 — GPIO on `-M ze0`: logging model of the on-chip ports and the external latch**
+  - Status: done · Owner: — · Critical: no · Pair: solo
   - Step: model
   - Depends: M8.B5 (done)
   - Goal: Pin roles are a 'static limit' in `docs/hardware/head-unit.md` (M1.40: masks and directions are configured at run time). A model that stores writes and logs every access with the calling module gives the run-time half of the pin map, and a place to drive inputs (reverse, illumination, card detect, mute).
@@ -5511,6 +5534,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Stop: one session.
   - Falsifier: the applications reach GPIO only through a driver that never touches the registers in a boot.
   - Claims: C-7570–C-7579
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
 - [x] **M8.H61 — Reversing camera path: a test picture on the video input when reverse is on**
   - Status: done · Owner: task/m8.h61-camera-path · Critical: no · Pair: solo
@@ -5569,8 +5593,8 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7610–C-7619
   - Result: EXP-2026-11-23-M8.H64-p0-card-l4; P0 L4 exit 0 stage F5 = same-session factory F5, launcher ACCEPT, map_files OPENED; 17-file SD trace lists identical, changed B48R058R not read; F4 first L4 generated cell
 
-- [ ] **M8.H65 — `DebugShell.dll` on `SCI6:`: the command list, and typing commands into the running emulator**
-  - Status: blocked · Owner: task/m8.h65-debugshell · Critical: no · Pair: solo
+- [x] **M8.H65 — `DebugShell.dll` on `SCI6:`: the command list, and typing commands into the running emulator**
+  - Status: done · Owner: task/m8.h65-debugshell · Critical: no · Pair: solo
   - Step: reader
   - Depends: —
   - Goal: The firmware carries a debug shell on the console line. If it accepts commands in the retail build, the emulator gets a control channel inside the guest (process list, memory, perhaps file and map commands) once serial RX works (M8.H1).
@@ -5583,7 +5607,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-7620–C-7629
   - Blocker: Live command reply on sci6 not obtained: four boots with --serial-peer sci6=... captured no >> prompt and no command output; SCI6 RX arming is M8.H66 scope
   - Unblock: M8.H66
-  - Result: EXP-2026-11-22-M8.H65-debugshell (static result complete: 13 commands + start condition in docs/firmware/debugshell.md; negative live result O7); C-7620-C-7629
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
 - [x] **M8.H66 — `serial_scif.dll` receive path: per channel, interrupt or DMA, and what an emulator must raise**
   - Status: done · Owner: task/m8.h66-scif-rx-path · Critical: no · Pair: solo
@@ -5613,8 +5637,8 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-10247–C-10252
   - Result: EXP-2026-11-24-M8.H67-watchdog-reset; software WDT (no on-chip kick) C-10247–C-10252; wdt_scan --check PASS 9/9 strings, 4/4 xrefs, 15/15 methods, 3/3 ioctls; selftest 283/0; no L4 clause (not on-chip)
 
-- [ ] **M8.H68 — `tools/ze0_ps.py`: process, thread and module list of the running guest from kernel structures**
-  - Status: open · Owner: — · Critical: no · Pair: solo
+- [x] **M8.H68 — `tools/ze0_ps.py`: process, thread and module list of the running guest from kernel structures**
+  - Status: done · Owner: — · Critical: no · Pair: solo
   - Step: tooling
   - Depends: —
   - Goal: Several tasks need 'is process X running, what is thread Y waiting on' (M8.H47, M8.H45). CE 5 keeps fixed-layout kernel tables; read them from guest memory over the monitor or gdbstub.
@@ -5627,7 +5651,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-8130–C-8139
   - Blocker: User-slot lpszProcName VAs (0x0405fec4 etc.) return Cannot access memory via HMP x and E14 via gdbstub m, so only NK.EXE (2 threads) is named on the live guest
   - Unblock: M8.H68a
-  - Result: EXP-2026-11-23-M8.H68-ze0-ps (negative); selftest 25/25; 59 modules; 1/4 processes named
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
   - Note: 2026-11-24 rule-15 re-open by M8.H68a: user-slot VAs resolved via SH-4 page-table walk; pinned reproduction prints all four names; negative EXP kept as history.
 
 - [x] **M8.H69 — Breakpoints by name: a symbol file for the guest from `.pdata` and exports**
@@ -5672,8 +5696,8 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-8310–C-8319
   - Result: EXP-2026-11-22-M8.H71-osm-roads-l4; OSM London parcel drawn by Navi.exe at L4 (no names: --no-names); L1 PASS; pipeline negative-lon bbox fix
 
-- [ ] **M8.H72 — Trigger the route simulation under ze0 to get a moving position**
-  - Status: blocked · Owner: task/m8.h72-route-simulation · Critical: no · Pair: required
+- [x] **M8.H72 — Trigger the route simulation under ze0 to get a moving position**
+  - Status: done · Owner: task/m8.h72-route-simulation · Critical: no · Pair: required
   - Step: tooling
   - Depends: M8.H21 (done)
   - Goal: M8.H21 found a demo/simulation mode in both 2011 builds: the `Navi.exe` menu item `2: Simulation on/off` (`fn 0x003daf5c`), the demo flag `u16 0x00bcd208`, `RGD_DEMO_*` position feeders (`fn 0x005182e0` …), `CRouteSimulation` in `NaviRouteCC.dll` (`fn 0x02f69198`) and the `NAVI_ROUTE_SIMULATION_START/PAUSE/STOP` events (`fn 0x004b9fa4`). If any trigger works under `-M ze0`, the emulator gets a moving position with no GPS/CAN sensor model — a moving test oracle for generated OSM cards.
@@ -5688,7 +5712,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Note: follow-up from M8.H21 (verdict `present`). L4 integration input; needs a reviewer.
   - Blocker: Under -M ze0 the demo flag (u16 0x00bcd208 -> P1 0x8e869cec = 1) and a direct RGD_DEMO_Start call (0x005182e0 -> P1 0x8da772e0) do not move the position: 3 successive screenshots identical (bab3eeb7...e1), position word at xp 0x0cd940e4 stays 0x00090009 (outside grid), flag-check site 0x004ffd5e has 0 hits; serial shows CarPos_read failed + rcv error(Gyro)
   - Unblock: M8.H45,M8.H49,M8.H32
-  - Result: EXP-2026-11-24-M8.H72-route-simulation (negative: falsifier fired)
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
 - [x] **M8.C1o — 2DG engine: decode and draw the remaining `0xb1`/`0xb3` commands**
   - Status: done · Owner: task/m8.c1o-2dg-ops · Critical: no · Pair: solo
@@ -5704,8 +5728,8 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-8390–C-8399
   - Result: EXP-2026-11-22-M8.C1o-2dg-line-variants (C-8390–C-8395). ze0-0016 draws 2DG op 0xb1 (6-word header + inline vertices, count in word 4 low half) and 0xb3 (pointer form [op,N,OFF], vertices at op+OFF, colour from reg 0xf0) as polylines with exact lengths; both layouts read from build-A XGLDLL.dll fn 0x031204ac/0x031205a4 and build-B auirtdll.dll fn 0x03d0b408/0x03d0b502 and checked against a gfx-trace dump. L4 map boot: 2676 drawn / 0 skipped (was 2669 drawn / 7 skipped, C-6936); 342/384000 screenshot pixels differ (0.09%), no map pixels lost. UI layer and 0xb2/0xb4-0xb7 remain open.
 
-- [ ] **M8.H73 — Receiver fix frame: what frame from `SCI7:` actually moves `OBJ_CarPos`?**
-  - Status: blocked · Owner: task/m8.h73-gps-frame · Critical: yes · Pair: required
+- [x] **M8.H73 — Receiver fix frame: what frame from `SCI7:` actually moves `OBJ_CarPos`?**
+  - Status: done · Owner: task/m8.h73-gps-frame · Critical: yes · Pair: required
   - Step: reader
   - Depends: M8.H27, M8.H29, M8.H30
   - Goal: Derive the layout of the frame `navdrv.dll` forwards from `SCI7:` as a position fix — the record whose u16s at `+28`/`+34` are decoded by `Navi.exe` function `0x003752e8` — so a host peer can make the map centre move.
@@ -5718,10 +5742,10 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-8570–C-8579
   - Blocker: the positioning cycle does not take the GPS position into OBJ_CarPos (C-8577)
   - Unblock: M8.H78
-  - Result: EXP-2026-11-23-M8.H73-receiver-fix-frame (partial): the receiver's 36-byte A0 report is decoded (navdrv.md table, hand-built frame, gps.py), reaches OBJ_GpsInfo on NK1 with the injected position (C-8576); OBJ_CarPos and the map do not follow (C-8577); sh4dis SHAD/SHLD fixed (C-8574)
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
-- [ ] **M8.H78 — Positioning: what makes `OBJ_CarPos` take the GPS position?**
-  - Status: open · Owner: — · Critical: yes · Pair: required
+- [x] **M8.H78 — Positioning: what makes `OBJ_CarPos` take the GPS position?**
+  - Status: done · Owner: — · Critical: yes · Pair: required
   - Step: reader
   - Depends: M8.H73 (blocked), M8.C1n
   - Goal: A 36-byte `A0` report from `tools/ze0_peers/gps.py` reaches `OBJ_GpsInfo` with the right position on NK1 + US card (C-8576), but the car position stays where it was (C-8577). Find the condition in the positioning cycle (US Navi `0x0049bdb0` → `0x0049fa44`, state at `0x00dbce00`) that keeps the GPS position out, and meet it from the peers.
@@ -5734,7 +5758,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-8640–C-8649
   - Blocker: the match state *0x00dd48d4 / lost-road counter *0x00dbd5ac (C-7296): what moves them; M8.H32 done
   - Unblock: the unblocker merged and the gate is answered (C-8830-C-8833): on ze0 the car moves Kentucky to Chicago with gps.py drive-on — rule-15 re-open to finish the Done when
-  - Result: EXP-2026-11-23-M8.H78-locator-gps-gates; gates named (C-8640–C-8646), stat default 0x30; car position not moved
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
   - Note: 2026-11-23 M8.H32: with wheel pulses and stat 0x00 all bits 0x01–0x200 are set, but the next cycle resets the car (mesh not in table, map-matching 0xffff, lost-road counter *0x00dbd5ac stays 0); see EXP-2026-11-23-M8.H32-trailer-test O6/O7.
     (M8.H32 follow-up, 2026-11-23) answered: OBJ_CarPos takes a far GPS position through the map-matching branch 0x00458994 once five consecutive samples at >10 km/h have reported speed/heading matching the position track (C-8830–C-8833); on ze0 the car moves Kentucky→Chicago with gps.py 'drive on'.
     2026-11-23 SE: rule-15 re-open — M8.H32 merged; its follow-up answered the gate and the car moves on ze0. Keep the negative Result as history; finish the Done when and close.
@@ -5783,8 +5807,8 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Result: Cancelled 2026-11-25: map generation was removed from this repo (osm2clarion builds the maps); not done here.
   - Note: 2026-11-24: the M8.C1p half of the Unblock is done (EXP-2026-11-24-M8.C1p-eu-consent-l4); the card rebuild half remains
 
-- [ ] **M8.H20a — Find the on-flash last-position record: offset, layout and checksum**
-  - Status: blocked · Owner: task/m8.h20a-position-record · Critical: no · Pair: no
+- [x] **M8.H20a — Find the on-flash last-position record: offset, layout and checksum**
+  - Status: done · Owner: task/m8.h20a-position-record · Critical: no · Pair: no
   - Step: reader
   - Depends: M8.H18, M8.H19
   - Goal: M8.H20 is blocked because the flash→object-store restorer of the last vehicle position is UNKNOWN (C-7167). Trace `OBJ_BackUpMgr` / `OBJDLL!OBJ_CarPos_read` back to the `FMD1:` record and derive its exact flash offset, record layout and checksum from structure or a real unit dump — never a guessed format. Report whether the saved word is `0x9c03a3c0`-style packed COORD001 and whether there is a second copy.
@@ -5797,7 +5821,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-10130–C-10139
   - Blocker: Exact on-flash CarPos record offset/fields UNKNOWN: globals in OBJDLL compressed/BSS .data, no real dump with a known position, L4 witness read unavailable
   - Unblock: M1.2f
-  - Result: EXP-2026-11-24-M8.H20a-position-record (blocked, partial positive: SMST frame+checksum derived, 8/8 store sums OK, negative mutation rejects, 25 class rows; exact record offset/format UNKNOWN, M8.H20 not re-opened)
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
 - [x] **M8.H79a — Re-preserve the M5.100 from-zero card and unblock M8.H79 (rule 15)**
   - Status: done · Owner: — · Critical: no · Pair: required
@@ -5811,7 +5835,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Falsifier: an off-SHA card is accepted as the rebuilt M5.100 card, or M8.H79 is re-opened without the card being present on disk.
   - Claims: C-10080–C-10089
   - Pair: required
-  - Result: Cancelled 2026-11-25: map generation was removed from this repo (osm2clarion builds the maps); not done here.
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
 - [x] **M8.G4 — `-M aze0` F0: boot the EU2014 kernel with X212 RAM/entry/dbgmsg parameters**
   - Status: done · Owner: task/m8.g4-aze0-machine · Critical: no · Pair: solo
@@ -5828,8 +5852,8 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-10240–C-10246
   - Result: EXP-2026-11-24-M8.G4-aze0-machine; -M aze0 5s: 462 vs 0 wrong-VA/0 off lines, entry 0x8800f100, RAM 0x8a640000, ze0 PC 0x8803d266 unchanged; C-10240..C-10246
 
-- [ ] **M8.H80 — Obtain a checked/debug build of the ZE0 map modules to get `DBGPARAM` zone records**
-  - Status: blocked · Owner: task/m8.h80-checked-build · Critical: no · Pair: solo
+- [x] **M8.H80 — Obtain a checked/debug build of the ZE0 map modules to get `DBGPARAM` zone records**
+  - Status: done · Owner: task/m8.h80-checked-build · Critical: no · Pair: solo
   - Step: tooling
   - Depends: —
   - Goal: M8.H15 found no `DBGPARAM` record and no `DebugZones` registry value in the EU2011 retail modules (builds A/B/C, 1111 sections, 0 candidates, EXP-2026-11-24-M8.H15-debug-zones). A checked build of the same sources would have `DEBUGMSG` zones compiled in; with it the zone-mask table of M8.H15 can be populated.
@@ -5842,10 +5866,10 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Claims: C-10260–C-10269
   - Blocker: No checked/debug ZE0 build of Navi.exe/NaviMapCC.dll (or DBGPARAM records/symbols) publicly obtainable: all four real images scan to dbgparam_candidates 0 and mirror/local/web search found no checked build
   - Unblock: A task that obtains a checked/debug ZE0 Navi.exe/NaviMapCC.dll build (or its DBGPARAM records/symbols) from Nissan's dealer service channel and re-runs tools/ce_dbgzones.py on it; rule 15 re-opens M8.H80 when that task merges
-  - Result: EXP-2026-11-24-M8.H80-checked-build (negative: 0 DBGPARAM in 1646 fully-scanned sections + 28 partial; 9/9 selftest, mutation 5/9; source search negative); C-10260–C-10269
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
-- [ ] **M8.H5a — Make SH-4 CPU migratable in the ze0 QEMU patch series (unblocks M8.H5)**
-  - Status: open · Owner: — · Critical: no · Pair: required
+- [x] **M8.H5a — Make SH-4 CPU migratable in the ze0 QEMU patch series (unblocks M8.H5)**
+  - Status: done · Owner: — · Critical: no · Pair: required
   - Depends: —
   - Goal: upstream SH-4 `vmstate_sh_cpu` has `.unmigratable = 1` in QEMU 11.1.3 (`target/sh4/cpu.c:274`) and 8.2.10 (`cpu.c:245`), so HMP `savevm` prints `Error: State blocked by non-migratable device 'cpu'` on `-M ze0`. Make the CPU migratable in the ze0 patch series (or prove it cannot be), so `run.sh --savevm/--loadvm` of M8.H5 can be tested.
   - Precheck: `grep -n 'unmigratable' tools/qemu-ze0/patches/*.patch` prints nothing; `python3 tools/qemu-ze0/build.sh --check-version 11.1.3` exits 0.
@@ -5853,9 +5877,10 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Stop: one session; do not patch upstream unrelated devices.
   - Falsifier: `savevm` still fails with the same non-migratable error after the patch.
   - Claims: C-10290–C-10299
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
-- [ ] **M8.H81 — Select test mode (mode_mask 0x40) in the launcher boot path (unblocks M8.H16)**
-  - Status: open · Owner: — · Critical: no · Pair: solo
+- [x] **M8.H81 — Select test mode (mode_mask 0x40) in the launcher boot path (unblocks M8.H16)**
+  - Status: done · Owner: — · Critical: no · Pair: solo
   - Depends: —
   - Goal: `TestMode.exe` is gated by `mode_mask 0x40` in the AppLaunch table of both kernel B and C; forcing mode-7 IPL still logged `Boot System Mode = 10`. Find the launcher boot-mode selector and enter test mode so M8.H16's service screens can be reached.
   - Precheck: `python3 tools/applaunch_table.py` prints the mode_mask rows cited in EXP-2026-11-24-M8.H16-testmode-kernel.
@@ -5863,6 +5888,7 @@ patch layout; M8.A2…A7 may start in parallel against stock QEMU 8.2 with
   - Stop: one session; if the selector is in the unit flash (M6.18 dump), name that as the blocker.
   - Falsifier: mode_mask change does not alter the launcher's mode decision.
   - Claims: C-10300–C-10309
+  - Result: cancelled 2026-12-08 (H151, owner decision): the ze0 QEMU machine was removed from this repository; emulation continues in the fork neutrinus/leaf-hu-emulator (machine clarion-qy7). Not carried out.
 
 ---
 

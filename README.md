@@ -8,18 +8,22 @@ navigation unit.
 > builds OSM maps for Clarion QY7/QY8 units (including the 2011 QY7 format)
 > and is where map generation continues. What stays here is the knowledge
 > around the 2011 Leaf unit: format and firmware notes, the decompiled unit
-> side, the QEMU `-M ze0` emulator patches, and the scripts that build and
-> patch SD card images.
+> side, and the scripts that build and patch SD card images.
 >
-> See also [leaf-hu-emulator](https://github.com/alexpalyan/leaf-hu-emulator),
-> another head-unit emulator for the Leaf.
+> **Emulator removed (2026-12-08).** The QEMU `-M ze0` patches and their tools
+> were removed too. Emulation continues in
+> [leaf-hu-emulator](https://github.com/neutrinus/leaf-hu-emulator) (fork of
+> [alexpalyan/leaf-hu-emulator](https://github.com/alexpalyan/leaf-hu-emulator),
+> machine `clarion-qy7`); see [`docs/emulator/README.md`](docs/emulator/README.md).
+> Map work continues in the fork
+> [neutrinus/osm2clarion](https://github.com/neutrinus/osm2clarion).
 
 What is still here:
 
 - `docs/format/`, `docs/firmware/`, `docs/hardware/`: card format, firmware
   and unit findings (region and map-code checks, SD lock, EU card on a US unit).
-- `tools/qemu-ze0/`, `tools/ze0_*.py`, `docs/emulator/`: the emulator and its
-  peers (touch, GPS, audio micom).
+- `firmware/unit-flash/`, `tools/unitflash_anon.py`: a unit flash image with
+  no data of a real unit, for the emulator.
 - Image scripts: `mkcard.py`, `imgpatch.py`, `card_mapcode.py`,
   `ze0_consent.py`, `audio_transplant.py`, `cmpind_writer.py`.
 - `docs/experiments/` and `docs/research/claims.md`: the record of what was measured.

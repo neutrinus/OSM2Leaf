@@ -1,5 +1,9 @@
 # Running the unit with its peers (NK1 + card, one command)
 
+> **Historical (2026-12-08, H151).** The `-M ze0` machine and the tools named
+> below were removed from this repository; see [README.md](README.md). This
+> guide is kept because claims cite it.
+
 [`README.md`](README.md) boots the EU 2011 kernel from the card and gets a
 map. This page is the next step: the unit's **own kernel** (NK1 from the
 unit flash) with ROM image A from a card, plus the host programs ("peers")
