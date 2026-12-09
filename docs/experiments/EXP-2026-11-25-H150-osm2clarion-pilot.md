@@ -288,3 +288,64 @@ file, so there is nothing left to drive to), and the real car.
 Debug recipe worth keeping: break at `0x8805259c` with `wdt=off`, read the
 EXCEPTION_RECORD at `r4` (+0 code, +0xc address, +0x18 fault address) and
 the CONTEXT at `r5` (+4 PR, then MACH, MACL, GBR, R0–R15, PC, SR).
+
+## Addendum 2026-12-09: charging stations from OSM in REFER002 (L2 round trip, L4 in leaf-hu-emulator)
+
+Question: can the Poland card list charging stations? The 2011 European
+card has 880 in 15 countries and none in Poland (M4.85). This closes the
+open ends of M4.85 and M5.79 (record body, index key, a station at its own
+position). Code: osm2clarion fork, branch `poland-eu2011`, commit d381942
+(`tools/ev_point.py`, `tools/extract_ev.py`, `tools/addr/build_ev.py`,
+build step `ev`).
+
+**Format** (measured on the 15 factory files; no vendor bytes here):
+
+| Part | Layout |
+|---|---|
+| File | a cut-down REFER001 POINT file, stored plain: main frame header at 0x1000 with no trie, 24-byte rows at 0x1100, slot 15 nearby tree, slot 7 definition region (0x300 B), FACILITY frame (1000 a block), INFORMATION frame (200), two tail tables |
+| Row | ladder (≤5 halfwords, ffff-padded), ffff, detailed code, category 0x77, ffff, language<<8, record index |
+| Nearby tree | REFER001's, table flag word 0x8c00, leaf entry 9 halfwords: the 16 bytes of REFER001 plus the detailed code; a leaf is in x, y, name order |
+| FACILITY record | REFER001's with 11 field lengths in its header (the dictionary's: area code, category, sub-category, detailed code, index, facility name, address, dndc-id, xy-coordinates, point of arrival, tie-up parking), the detailed code after the sub-category, and two halfwords after the address; tel pair = (0, INFORMATION index) |
+| INFORMATION record | length, 8 field lengths (postcode, telephone, extended string, installed facility, user limitation id, parking capacity, plug info, image info), fields |
+| Plug info | count, then (code, outlets) pairs |
+| COORD001.DAT | at 0x1000: 0, size in halfwords, areas, 7, 0; per area a 48-bit mask with one bit (area n = bit n from the top) and a box of four parcel codes; trailer 0, size, 0 |
+
+`ev_point.assemble(ev_point.Stations(file))` returns each of the 15 factory
+files byte for byte (880 records).
+
+**Codes, read off the unit's own screens** (leaf-hu-emulator, eight test
+stations near Wrocław with varied fields):
+
+| Field | Value | Charging Station Info shows |
+|---|---|---|
+| plug code | 0x0601 | Quick charge |
+| plug code | 0x8697, 0x8698, 0x8699 | Domestic connector |
+| plug code | 0x86ff | 3-pin blue industrial connector |
+| detailed code | 0x205, 0x215 | quick-charger icon in the list and on the map (0x211: plug icon) |
+| extended string `A B;` | A = 1 quick, 3 normal; B = 1 / 2 / 3 | Charging Fee: Charge-free / Charged / nothing |
+| extended string `&n` | 1 | Open 24 hours: Yes (3: nothing) |
+
+Not decoded: the difference between 0x8697, 0x8698 and 0x8699; the five
+other marks of the extended string (`@ * ! % ?`, empty in all 880 factory
+strings); the `items` bytes 574 factory records carry (ours carry none);
+0x8600, 0x8601 and 0x0600 were built but their screens not looked at.
+
+**Poland.** `extract_ev.py` on the OSM extract: 2,608 stations a 2011 Leaf
+can use (228 with CHAdeMO), 517 left out (CCS or Tesla only, private), 163
+twins within 25 m. `build_ev.py`: 2,594 on a road (14 have none in or around
+their parcel), 1,973 named, 225 quick; `REFER002/POINT021.DAT` 670,464 B,
+COORD001 lists 16 areas. The file is new on the card: `fatedit` creates it
+and `drstr_refresh` now adds its row to DRSTR001.DAT.
+
+**In leaf-hu-emulator** (card built by `build.py --from ev`, car in Wrocław):
+
+| Step | Result |
+|---|---|
+| MENU → Destination → Charging Station → Near Current Location | list of 100, nearest QWELLO 650 yd; plug icons on the map |
+| station icon | Charging Station Info: GREENWAY, Domestic connector, 1 Stations |
+| station row | "GREENWAY Set as new destination.", route 1.2 mi, 0:08 |
+
+Not tested: Near Destination, Show Along Route, the low-battery prompt, the
+range display, the real car. A station without a name lists as "Charging
+Station". Normal sockets are all written as Domestic connector, whatever
+OSM says (Type 2, Type 1, household).
