@@ -504,3 +504,182 @@ own labels are never removed, so an old name can stand next to new shapes;
 labels are not checked against each other for overlap; no icon points
 (layer 25) are added; full `card_check` on this card not run; not tried in
 the car.
+
+## Addendum 2026-12-09 (4): motorway exit list, labels with icons, admin borders, runways, signposts (L4 in leaf-hu-emulator)
+
+Owner request: of what the area-mode Poland card still took from the 2011
+image, renew (1) the motorway entrance/exit list, (2) the old labels and
+icons, (3) admin borders and runways, (5) signposts. TMC (4) and everything
+abroad (6) stay as they are. Code: fork `neutrinus/osm2clarion` `main`
+(c31cf6f FRWAY, b087065 the rest).
+
+**1. Destination > M-way Entrance/Exit = `REFER001/FRWAY<area>.DAT`**
+(Poland: area ordinal 20, file `FRWAY021.DAT`). Layout, read and written by
+`tools/frway_io.py`; the card's `FRWAY009` and `FRWAY021` rebuild byte for
+byte:
+
+| Part | Content |
+|---|---|
+| prefix `0..0x1100` | type block at `0x1000`: trie words u32 `+6`, root size u16 `+0xe`, row address u32 `+0x12`, row words u32 `+0x16`, area ordinal u16 `+0x3a` |
+| trie at `0x1100` | as ADDRE (character rows 12, key word 1, record words 9); key = shortest unique prefix of the route number |
+| rows, 18 bytes | area ladder (5 words), `ffff`, 0, u32 route index |
+| slot 7 (`0x800 + 6*7`) | 0x200-byte definition region: route records at `(0x24, 0x28)`, entrance/exit records at `(0x82, 0x86)`, largest record words at `0x30` and `0x8e` |
+| FREEWAY-NAME record | `a0 nn`, u32 first entrance/exit, u16 count, `05 nmw`, ladder, route number; 2500 per block |
+| ENTRANCE/EXIT record | POINT-like head (lat code, lon code, `0x800 \| x`, y, reference words, display lat/lon, references to every point of one road link), `nl 01 01 nmw 00 ff`, ladder, attribute `0x1000` exit / `0x1800` entrance, index, name; flag `0x0c` on the first record of a route, `0x0d` on the rest; 1200 per block; a route's records sorted by (lat code, y) |
+
+The screen shows the name followed by the place of the ladder in brackets.
+
+`extract_frway.py` takes the ramps from OSM: a `motorway_link` leaving a way
+of a route `^[AS][0-9]+[a-z]?$` at its first node is an exit, one joining at
+its last node an entrance; the point is 40 m along the link; the name is
+the junction node's, else that of the nearest named junction of the route
+within 2.5 km, else the link's destination. `addr/build_frway.py` places
+each on the nearest road link of the built tiles (within 50 m, which drops
+ramps of foreign routes) and drops twins within 300 m.
+
+| | 2011 card | from OSM |
+|---|---|---|
+| Routes | 23 (14, 5, 6, 7, 8, A1, A12, A15, A18, A2, A4, A6, A8, E28 ... E77, S3) | 27 (A1 ... S86) |
+| Entrances and exits | 959 | 3,029 (1,446 + 1,583) |
+
+419 ramps without any name are left out. On screen: the route list reads
+1/27, the exits of the A4 sort by distance from the car (Bielany
+Wroclawskie 6.8 mi), and a destination set on that exit lands on the ramp
+with a route to it.
+
+**2. Labels and icons.** `[build] keep_names = true` made `rd_build` keep
+the 2011 place, water and site labels of levels 1 and 2. It is now false
+for Poland, and `bg_osm.py` theme `names` writes OSM's. A label code and an
+icon class of layer 25 go in pairs on the 2011 card:
+
+| Label code | Icon class | What |
+|---|---|---|
+| 0x68 | 0x0c | place |
+| 0xce | 0x76 | park |
+| 0x91 / 0xa0 | 0x26 / 0x31 | airport / airfield |
+| 0x90 | 0x1e | golf course |
+| 0x92 | 0x20 | shopping centre |
+| 0x93 | 0x21 | stadium |
+| 0x9e | 0x23 | castle, monument |
+| 0x9d | 0x24 | amusement park |
+| 0xc9 | 0x73 | university |
+| 0xcb | 0x6e | town hall |
+| 0xd1 | 0x64 | museum |
+| 0x69, 0x95, 0x8d | none | suburb, cemetery, national park |
+
+The text offset word of a point label is `0x0c00` for places and parks and
+`0x2c00` for the site codes. Layer 25 is one kind-0 point group: plain
+points `{type = level band | class, ref 0xffff}` sorted by class, then the
+indexed points (classes 0x50, 0xff), which are left alone. In a record with
+none of the card's own labels the card's icons of the classes above are
+dropped inside the area and each new name brings its icon. A names section
+of the form (0xffff, 0) with a sub-table alone (5 % of level-1 records) now
+takes entries too. Levels 3 and 4 keep the card's labels; names are only
+added there.
+
+**3. Borders and runways.** Layer 11 lines: 0x07 country (kept), 0x08
+voivodeship and 0x09 powiat (levels 1 to 4), 0x0a gmina (levels 1, 2). OSM
+`admin_level` 4, 6 and, in Poland, 7 (8 is every town and village):
+`[build] background_admin = "4,6,7"`. Each stretch is written once, under
+the highest unit it bounds. Runways: layer 4 class 0x2a polygons, levels 1
+and 2, from `aeroway=runway` buffered by its width (45 m where none is
+given). Classes 0x1c and 0x28 occur only in Germany on this card, 0x29
+hardly at all: nothing to do for them in Poland.
+
+**5. Signposts and lanes.** osm2clarion already wrote them
+(`[build] signposts = true`: `rd_build.py --signposts`, section 4); the
+Poland profile lacked the flag, so the card had none. Now on.
+
+**Whole-Poland build** (from `roads`):
+
+| File | Signposts | Names added | Icons added | Size, MB |
+|---|---|---|---|---|
+| B48R050R | 1,631 | 57,726 | 40,930 | 54.4 -> 101.0 |
+| B48R058R | 2,043 | 50,826 | 31,890 | 116.9 -> 159.7 |
+| B50R050R | 188 | 6,349 | 3,544 | 39.0 -> 47.6 |
+| B50R058R | 565 | 11,785 | 6,133 | 39.3 -> 52.0 |
+| LEV3456R (levels 3, 4) | - | 259 | 34 | 46.5 -> 52.4 |
+
+OSM extract: 2,558,102 objects, of them 36 + 820 + 3,762 border lines, 420
+runways, about 21,000 named sites. 15 names sections in a form the tool
+does not read, 0 icon layers, 0 overlay failures.
+
+**On screen** (leaf-hu-emulator, anon flash, card patched as before):
+
+- Wroclaw, 1/16 mi: STADION OLIMPIJSKI with its stadium icon, the
+  university sites with theirs, SKWER LUDWIGA GUTTMANNA, the suburb ZALESIE;
+  1/4 and 1/2 mi: PARK WRONI, PARK SZCZYTNICKI, PARK BISKUPINSKI, BASEN
+  ZAKRZOW with icon, ODRA, WIDAWA; near the airport the plane icon with PORT
+  LOTNICZY.
+- Borders: thin lines of gminas and powiats at 1 mi to 5 mi around Wroclaw.
+- Route A4 (west of Bielany) -> airport: 10 mi, 0:12, along A4 and A8;
+  guidance starts and lists "MOTORWAY EXIT 7.7 mi".
+
+Not shown on screen: a signpost or lane picture. With guidance on and the
+car driven along the A4 the emulator screen stops updating (the freeze
+known from earlier runs with guidance voice), before the Bielany junction
+is reached. Control: the card of addendum (3),
+built before signposts were on, freezes the same way on the same drive, so
+the freeze is not the new section-4 data. What is known of the signposts is
+that `sec4_check.py --sidecar` passes on all four tiles (4,427 signs, for
+example `WROCLAW:WARSZAWA:POZNAN:PORT LOTNICZY` with `A8:S8:E67` ahead of
+Bielany) and that the route across the junction computes.
+
+Not done or not known: runways not looked at on screen; labels still not
+checked against each other for overlap (WROCLAW over KANAL OPATOWICKI at
+5 mi, the latter a 2011 level-3 label); 419 unnamed ramps left out of the
+exit list; `card_check` on this card not run (the build was stopped at the
+check step to free the machine); nothing tried in the car. Build notes for
+the 16 GB sandbox: the addr step was killed at 13.9 GB once (a 3 GB swap
+file gets it through) and needs about 1 GB of free disk for its JSON.
+
+## Addendum 2026-12-10: label overlap rule, card_check and drive_check on the card of addendum (4)
+
+**Label overlap.** The unit draws every label a record holds (two site
+names over each other at 1/8 mi on the first card). `bg_osm.py` (fork
+caccb7f) now leaves a new label out when its text box meets one the record
+has, one given earlier, or one given to a parcel around it. Seen on screen:
+a site label with offset word `0x2c00` starts beside its icon and runs to
+the right, a label with `0x0c00` (place, park) is centred on its point. A
+character is taken as 80 x 130 parcel units (my estimate from the 1/8 mi
+and 1/4 mi screens, the same on every level); kinds are tried places
+first. A site name is not written again in the next parcel.
+
+| | Names | Icons |
+|---|---|---|
+| without the rule | 126,945 | 82,531 |
+| with the rule | 72,801 | 49,872 |
+
+On screen in Wroclaw: 1/4 mi and 1/2 mi are clean, 1/8 mi has one pair
+left (STADION OLIMPIJSKI under a 30-character university name, longer than
+a parcel is wide, so the parcels around do not cover it). The 2011 card's
+own level-3/4 labels are not touched, so WROCLAW still stands over KANAL
+OPATOWICKI at 5 mi.
+
+**card_check** on the four tiles and the coarse file: 23 PASS, 2 FAIL.
+
+- `road_continuity`: as on every Poland card so far (7 gaps and 7 breaks
+  against OSM).
+- `junction_marks`: 84 of 621,868 level-2 links carry a junction field
+  other than the level-1 link under them. This check did not appear in the
+  run of 2026-12-09 morning, made without `signposts`; with the flag the
+  roads step also builds level 2 differently (621,962 level-2 links against
+  1,030,310). Cause of the 84 not looked into.
+
+**drive_check** (first run on a Poland card; 300 routes, 128,826 km):
+FAIL.
+
+- One link "does not expand: not named" on levels 2, 4 and 5 at
+  53.9213, 14.2836 (class 10, the Swinoujscie ferry).
+- Level 5: 11 routes use no level-5 link (limit 10 %: passes), 5 places
+  where a route leaves level 5 with no run of its own links joining the
+  ends: 52.19, 20.80 to 21.29 (Warsaw, S2), 53.42, 14.76 and 53.90, 14.27
+  (Szczecin, Swinoujscie), and one fall-off of 3 links at 50.0857, 19.8020
+  (Krakow).
+
+Neither tool had its check step run on this card inside `build.py`: the
+card image is patched in place for the emulator. Sandbox notes: card_check
+takes 8.5 GB and about 45 min and was killed once next to the OSM extract.
+
+Not done: the cause of the `junction_marks` and drive_check findings; a
+signpost on screen; the car.
