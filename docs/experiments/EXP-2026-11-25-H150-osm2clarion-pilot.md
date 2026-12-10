@@ -632,3 +632,54 @@ exit list; `card_check` on this card not run (the build was stopped at the
 check step to free the machine); nothing tried in the car. Build notes for
 the 16 GB sandbox: the addr step was killed at 13.9 GB once (a 3 GB swap
 file gets it through) and needs about 1 GB of free disk for its JSON.
+
+## Addendum 2026-12-10: label overlap rule, card_check and drive_check on the card of addendum (4)
+
+**Label overlap.** The unit draws every label a record holds (two site
+names over each other at 1/8 mi on the first card). `bg_osm.py` (fork
+caccb7f) now leaves a new label out when its text box meets one the record
+has, one given earlier, or one given to a parcel around it. Seen on screen:
+a site label with offset word `0x2c00` starts beside its icon and runs to
+the right, a label with `0x0c00` (place, park) is centred on its point. A
+character is taken as 80 x 130 parcel units (my estimate from the 1/8 mi
+and 1/4 mi screens, the same on every level); kinds are tried places
+first. A site name is not written again in the next parcel.
+
+| | Names | Icons |
+|---|---|---|
+| without the rule | 126,945 | 82,531 |
+| with the rule | 72,801 | 49,872 |
+
+On screen in Wroclaw: 1/4 mi and 1/2 mi are clean, 1/8 mi has one pair
+left (STADION OLIMPIJSKI under a 30-character university name, longer than
+a parcel is wide, so the parcels around do not cover it). The 2011 card's
+own level-3/4 labels are not touched, so WROCLAW still stands over KANAL
+OPATOWICKI at 5 mi.
+
+**card_check** on the four tiles and the coarse file: 23 PASS, 2 FAIL.
+
+- `road_continuity`: as on every Poland card so far (7 gaps and 7 breaks
+  against OSM).
+- `junction_marks`: 84 of 621,868 level-2 links carry a junction field
+  other than the level-1 link under them. This check did not appear in the
+  run of 2026-12-09 morning, made without `signposts`; with the flag the
+  roads step also builds level 2 differently (621,962 level-2 links against
+  1,030,310). Cause of the 84 not looked into.
+
+**drive_check** (first run on a Poland card; 300 routes, 128,826 km):
+FAIL.
+
+- One link "does not expand: not named" on levels 2, 4 and 5 at
+  53.9213, 14.2836 (class 10, the Swinoujscie ferry).
+- Level 5: 11 routes use no level-5 link (limit 10 %: passes), 5 places
+  where a route leaves level 5 with no run of its own links joining the
+  ends: 52.19, 20.80 to 21.29 (Warsaw, S2), 53.42, 14.76 and 53.90, 14.27
+  (Szczecin, Swinoujscie), and one fall-off of 3 links at 50.0857, 19.8020
+  (Krakow).
+
+Neither tool had its check step run on this card inside `build.py`: the
+card image is patched in place for the emulator. Sandbox notes: card_check
+takes 8.5 GB and about 45 min and was killed once next to the OSM extract.
+
+Not done: the cause of the `junction_marks` and drive_check findings; a
+signpost on screen; the car.
