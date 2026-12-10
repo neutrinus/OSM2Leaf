@@ -683,3 +683,77 @@ takes 8.5 GB and about 45 min and was killed once next to the OSM extract.
 
 Not done: the cause of the `junction_marks` and drive_check findings; a
 signpost on screen; the car.
+
+## Addendum 2026-12-10 (2): the card_check and drive_check findings, causes and fixes
+
+Owner's ask: fix the FAILs of the addendum above and the old
+`road_continuity` one. Fork `neutrinus/osm2clarion`, branch `main`
+(commit "Fix the findings of card_check and drive_check on the Poland
+card"). Evidence level: L2 (both checkers on the rebuilt card) and L4 in
+leaf-hu-emulator for map and route; nothing on the car.
+
+**Causes.**
+
+| Finding | Cause | Fix |
+|---|---|---|
+| `junction_marks`, 84 of 621,868 level-2 links | A link marked as lying between the two carriageways of a divided road, cut by a level-1 parcel line (36 of 36 cases looked at on B48R050R: one level-2 link over 2 or 3 level-1 links in 2 parcels). The mark was looked up by the pair of end points, which the cut pieces do not have. | `rd_build.py`: a piece of the marked link's way inside the box of the link's points carries the mark (`inside_piece`). |
+| drive_check: level-2/4/5 link "does not expand: not named" at 53.9213, 14.2836 | OSM has three ferry ways Swinoujscie - Ystad drawn 2 to 5 m apart (30349022, 1094106766, 1368747462). At level 2 they share nodes and one of two twin links is kept; level 1 keeps the link of another way, so no level-1 shape names level-2 link 16 of parcel (647, 7506). Levels 4 and 5 take their words from the level-2 word. | `rd_build.py` `bridge_dropped`: a level-2 link with no level-1 link of its own way is named through the free level-1 links that join its two ends. |
+| drive_check: a route falls off level 5 at 50.0857, 19.8020 for 3 level-1 links | A4 junction Balice west of Krakow: the eastbound through carriageway is three ways with `ref=S52` alone. S52 is not among the level-5 routes (57 routes at `level5_share = 0.25`); A4 before it and `S52;7` after it are. | `fa_encode.py` `pick_level5`: class-1 numbered ways of routes off level 5, in runs under 3 km with both ends on level 5, go up (`ON5`, 59 ways in Poland: the 3 above and numbered `motorway_link` ramps of routes 14, 24, 79, 88, 94). |
+| `road_continuity`, 7 level-1 breaks of 1 to 4 units against OSM | Not a fault of the card. In all 7 places OSM has the street as two ways whose end nodes are two different nodes about a metre apart, joined by a link of another name (Radom route 12 through a roundabout way of route 735; Wincentego Witosa; Jagiellonska) or by nothing (Osiedle Jana III Sobieskiego in Poznan: nodes 16.9129896 and 16.9129954 E, 0.4 m). The checker joined OSM pieces wherever two points rounded to the same level-1 unit, so it took the two ways for one. | `card_check.py`: the OSM reference joins its ways only where they share a node, and a piece of the card is held against the OSM piece most of its points lie on. |
+
+The five lines "a route leaves level 5 ... and no run of its own links
+joins the two ends" (Warsaw 52.19, 20.80 to 21.29; Szczecin; Swinoujscie)
+are listed by drive_check and do not fail it by design: they are
+motorway-class roads that are not level-5 routes at this share.
+
+Left as is: two more level-2 ferry links of the same Ystad bundle (ids 15
+and 17 in parcel (647, 7506), way 1368747462) end with "not named" and "no
+shape at the first node" in `upper_link_shapes` (which passes: 3 + 1 of
+310,955). No route of the 300 used them.
+
+**How the causes were found** (reusable): filter `roads.json` to the ways
+within a kilometre or two of the place and run `rd_build.py` with the
+build's own flags on the cell's stripped tile. That takes 3 s and
+reproduced the ferry and the junction-mark cases, so each fix was tried
+before the full rebuild.
+
+**Result on the rebuilt card** (rebuild from the `roads` step: roads
+28 min, background apply 50 min, addresses 29 min, 2 h 15 min in all):
+
+- drive_check, 300 routes, 128,826 km: **PASS**. Level 2, 4 and 5 "not
+  expanding" 1 / 1 / 2 before, 0 / 0 / 0 after; level-5 links driven 2,226
+  before, 2,245 after.
+- card_check `road_continuity`: **PASS**, level-1 gaps and breaks against
+  OSM 7 / 7 before, 0 / 0 after, over 43,653 roads. Unit tests keep the
+  case that must still fail (two card pieces a unit apart where the OSM
+  ways share the node).
+- card_check `junction_marks`: 84 before, 4 after the first fix, then two
+  more causes, each one place in Poland: a marked link that dips over a
+  parcel line and back (its pieces lie outside the box of its two end
+  points; the box now takes every point of the link), and a turning loop
+  of another way that leaves one end of a marked link and comes back to
+  the other (one level-2 link with the marked link's two ends over nine
+  unmarked level-1 links; a piece with those ends now carries the mark only
+  when its points lie in the marked link's box). With all three the
+  per-tile count of the same comparison is 0 on each of the four road
+  tiles (second fork commit, "Junction mark: a loop of another way ...").
+- leaf-hu-emulator on the card of the first rebuild: the Balice junction
+  draws at 1/16 mi with the A4 and S52 shields, and the route Balice to
+  Rzeszow (50 02 29 N, 21 59 56 E) is 113 mi, 1:51, along the A4 eastbound
+  through that junction.
+
+**Final card** (second rebuild from `roads` with both fork commits,
+2 h 22 min):
+
+- card_check: **25 PASS, 0 FAIL** (was 23 / 2). `junction_marks`: 621,869
+  level-2 links walked, none over another field; 11,464 marked level-1
+  links, 11,247 of them between opposite one-way roads (the rest are pieces
+  of a marked link cut by a parcel line). `road_continuity`: 0 gaps and 0
+  breaks against OSM at level 1.
+- drive_check: **PASS**, same counts as above (0 links not expanding).
+- leaf-hu-emulator: the card boots at Balice, the map draws at all ten
+  scales, and the route Balice to Szczecin (53 25 43 N, 14 33 10 E) is
+  401 mi, 6:03.
+
+Not done: signposts on screen (the emulator screen freezes on a guided
+drive, see addendum (4)), the car.
