@@ -757,3 +757,60 @@ before the full rebuild.
 
 Not done: signposts on screen (the emulator screen freezes on a guided
 drive, see addendum (4)), the car.
+
+## Addendum 2026-12-14: upstream review of the four osm2clarion PRs, what the fixes measured
+
+The author of osm2clarion reviewed our PRs #4 (charging stations), #5
+(Poland profile), #6 (background) and #7 (FRWAY): five points each, plus
+"pyright must be clean in the added lines". All 20 points are fixed on the
+`pr-*` branches of the fork and ported to its `main` (5607e5c). Level: L2
+(unit tests, files read back, checks on the existing Poland card of
+addendum 2026-12-10 (2)). The card was **not** rebuilt and nothing here
+ran in the emulator or the car.
+
+What the work measured about the card format and our data:
+
+- **FRWAY rows are always 18 bytes.** A ladder shorter than five levels is
+  padded with `ffff`: 12 of the 28 FRWAY files of the 2011 European card
+  have four-level ladders (FRWAY004's first row is
+  `0003 0001 0003 0035 ffff ffff 0000 00000000`), FRWAY023 has three-level
+  ones too. Our writer sized the row from the first ladder, which was
+  wrong for every such country.
+- **FRWAY trie keys** take a space for each byte that is no letter or
+  digit (`A1(M)` is keyed `A1 M`, `A-231` `A 231`).
+- With both, `frway_io.assemble()` gives **27 of the 28** factory FRWAY
+  files back byte for byte (before: only the five-level files without
+  punctuation, Poland among them). FRWAY029 (Spain) differs at 0x82c, in
+  the slot table, and is 5 KiB shorter from our writer; cause not
+  investigated. `build_frway.py` refuses a card file that does not come
+  back.
+- A route's records are sorted by (parcel lat word, y, parcel lon word, x
+  word, attribute, name) in most routes of most files, but not all: 74
+  routes across 13 files are in another order. Our writer keeps that sort.
+- **Ramps by OSM way id**: `build_frway.py` now references the link the
+  roads step drew from the ramp's own way (shape sidecar `links[].way`).
+  Poland: 27 routes, 3,014 records, 32 ramps left out because their way is
+  not on the card (nearest-road snapping gave 3,029).
+- **addr_resolve on the whole-Poland ADDRE021** (never run before, the
+  chain scripts skipped the `check` step): 845,836 of 1,274,268 records
+  resolved; the 428,432 others were place streets on unlabelled roads,
+  which the check rejects by design. With the new `--place-streets` list
+  (33,981 place names) all 1,274,268 resolve. The `joined` check of the
+  same tool reads 750,893 of 1,091,471 same-parity neighbours, 68.8%
+  against its 90%: OSM does not know every house and a village's numbers
+  do not run along one road. `[addr] joined = 0.65` in the Poland profile.
+  A run takes 43 minutes.
+- **Background**: with the labels of the neighbouring parcels read first,
+  tile B50R050R gets 3,257 new names and 2,026 icons (before 3,810 and
+  2,333): 553 names would have run into a label of the next parcel or
+  repeated its text.
+
+Changes that alter a build (all on fork `main`): the card's own charging
+stations and FRWAY records outside the rebuilt cells are kept; Ł becomes L
+only with `[build] plain_letters` (the Poland profile sets it; tools get
+it through `O2C_PLAIN_LETTERS=1`, so a tool run by hand on the Poland card
+needs that variable); level 5 is never trimmed; the background step starts
+from the `coarse` and `sec4` steps' own files.
+
+Not done: a rebuild of the Poland card with these changes, a standard
+(non-Poland) build through `check`, FRWAY029.
