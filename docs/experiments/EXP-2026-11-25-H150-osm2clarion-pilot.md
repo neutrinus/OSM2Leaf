@@ -786,7 +786,7 @@ What the work measured about the card format and our data:
   back.
 - A route's records are sorted by (parcel lat word, y, parcel lon word, x
   word, attribute, name) in most routes of most files, but not all: 74
-  routes across 13 files are in another order. Our writer keeps that sort.
+  routes across 12 files are in another order. Our writer keeps that sort.
 - **Ramps by OSM way id**: `build_frway.py` now references the link the
   roads step drew from the ramp's own way (shape sidecar `links[].way`).
   Poland: 27 routes, 3,014 records, 32 ramps left out because their way is
