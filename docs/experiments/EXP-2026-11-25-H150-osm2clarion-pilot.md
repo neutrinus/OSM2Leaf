@@ -814,3 +814,66 @@ from the `coarse` and `sec4` steps' own files.
 
 Not done: a rebuild of the Poland card with these changes, a standard
 (non-Poland) build through `check`, FRWAY029.
+
+## Addendum 2026-12-14 (2): the PR branches merged with upstream main cd083fe, gmina by boundary
+
+Upstream `main` moved 49 commits past c648b27 (to cd083fe) and GitHub
+showed "This branch has conflicts" (build.py) on the open PRs. Upstream
+`main` was merged into each branch (no rebase, no force push):
+`pr-ev-stations` 82edda3, `pr-frway` af9c7ab, `pr-background` d833dc6,
+`pr-poland` ea2e3c4. `git merge-tree` of each against cd083fe is clean.
+Unit suites pass but for `test_doctor.test_ze1_card_for_ze1`, which fails
+the same way on plain upstream `main` in this sandbox. pyright: 0 errors
+in the lines each branch adds.
+
+What upstream changed that touched us:
+
+- Background records now have types (`clarion_bg.Record`, `Sub`, `Shape`)
+  and the default format writes a subgroup per shape type. `bg_osm.py`
+  uses those types; behaviour is unchanged.
+- OSM addresses take their municipality from the administrative boundary
+  that holds them (`admin_level` 8, key = `ref` or name), and a boundary
+  with no kunta row stops the build.
+- A new check, `addr_scope_check.py`. On the existing Poland card
+  (`poland2.img.partial` against the EU 2011 base, ISO 616) it passes:
+  394 newly empty city scopes holding 2,132 of 1,476,259 base street rows
+  (0.14 %, allowed 1 %), 0 lost kunta prefixes; the base card has 5,404 of
+  26,173 scopes empty, ours 740.
+
+Poland on the boundary rule (`pr-poland`). Facts measured on
+`poland.osm.pbf` and the card's ICODE tree (2,479 kunta rows, 2,379
+distinct names, 94 names on several rows, 145 rows spelled `X (GMINA)`):
+
+- Level 8 does not fit Poland: 27,096 boundaries (towns and villages),
+  3,939 of them named like a kunta row. Level 7 is the gmina: 2,562
+  boundaries; with `gmina X` read as `X (GMINA)` or `X`, 2,456 name a row
+  (the rest lie abroad, or are the 24 below). None carries a `ref`.
+- 25 rows have another name on the 2011 card: the large cities in German
+  (BRESLAU, POSEN, WARSCHAU, KRAKAU, DANZIG, STETTIN, LODSCH, THORN,
+  BROMBERG, KATTOWITZ, OPPELN, ALLENSTEIN, GRÜNBERG, LANDSBERG AN DER
+  WARTHE) and gminas renamed since (STARGARD SZCZECINSKI, SITKOWKA-NOWINY,
+  CZYZEW-OSADA, WABRZEZNO (GMINA) now gmina Ryńsk, and others). Upstream's
+  merged-kunta rule finds every one by the positions of its factory
+  records.
+
+New profile key `[addr] admin_level` (Poland 7). Address step on whole
+Poland, new against the run of 2026-12-10:
+
+| | 2026-12-10 | boundary, level 7 |
+|---|---|---|
+| addresses with a boundary | 0 | 8,539,398 of 8,539,399 |
+| kunta by its key | 0 | 7,869,923 |
+| kunta by position among several rows | 0 | 657,983 |
+| kunta by town name (addr:city) | 7,250,845 | 10,350 |
+| kunta by position only | 1,288,554 | 1,143 |
+| streets | 386,979 | 390,721 |
+| streets with ranges / plain | 347,756 / 39,223 | 356,643 / 34,078 |
+| ADDRE021.DAT bytes | 36,619,008 | 36,558,848 |
+
+The step took 34 min and its memory peak rose above the sandbox's 16 GB:
+the first run was killed after the kunta stage, the second finished with
+a 3 GB swap file (1.5 GB of it used).
+
+Not done: the new ADDRE file was not put on a card, so `addr_resolve.py`,
+`addr_scope_check.py` and the emulator have not seen it; fork `main` does
+not have the merge of upstream cd083fe yet.
