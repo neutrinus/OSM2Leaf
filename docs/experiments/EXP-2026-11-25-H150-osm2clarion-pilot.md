@@ -877,3 +877,96 @@ a 3 GB swap file (1.5 GB of it used).
 Not done: the new ADDRE file was not put on a card, so `addr_resolve.py`,
 `addr_scope_check.py` and the emulator have not seen it; fork `main` does
 not have the merge of upstream cd083fe yet.
+
+## Addendum 2026-12-15: fork main on upstream cd083fe, whole-Poland rebuild, emulator
+
+Marek asked to move the fork onto the current upstream, put our changes on
+top and run the full Poland test in the emulator.
+
+**Fork.** `neutrinus/osm2clarion` main = merge of albertbm main cd083fe
+(49 commits) with our work (15e53e6), plus three commits made during the
+run: 9064e19 (address step hands freed memory back between its stages),
+2372e97 (`card_check.check_roundabouts` built the set of ring nodes once
+per ring string and did not finish in 75 min; now the whole check takes
+8 min), 19c8474 (see "Address scopes" below; also on `pr-poland` as
+4bc9175). Conflict choices: upstream's inner-node clamp and its
+`inside_piece(a, b, wy)` replace ours in `lev_graph.py` / `rd_build.py`;
+address files come from `pr-poland`, `bg_osm.py` from `pr-background`;
+`build.py` keeps the steps `background`, `ev`, `frway` next to upstream's
+`cws`. Tests: 1219, one failure (`test_doctor.test_ze1_card_for_ze1`,
+fails on plain upstream too). pyright: 0 errors in lines added against
+upstream.
+
+**Build** (EU 2011 base, `poland.osm.pbf` of openstreetmap.fr, all steps
+from `factory`):
+
+| step | result |
+|---|---|
+| strip | only the 4 Polish cells; roads abroad stay (upstream change) |
+| roads | level 5: 57 routes, 7,958 of 30,548 level-4 km; junction mark on 11,358 links; signposts 2,082 + 2,649 + 237 + 751 signs |
+| background | names added per cell 30,220 / 25,176 / 3,247 / 5,880 |
+| addr | 8,539,398 of 8,539,399 addresses inside a level-7 boundary; 391,090 streets (356,984 with ranges, 34,106 plain); ADDRE021.DAT 36,563,712 B |
+| inter | 839,754 crossings |
+| point | 120,478 facilities, 19 categories |
+| ev | 2,601 stations (200 quick) |
+| frway | 27 routes, 3,014 records (61 ways not on the card) |
+
+Address step memory after its stages (boundaries, addresses, settled,
+placed, bare roads): 3.9 / 5.7 / 7.6 / 13.9 / 13.4 GB; 39 min. In the
+16 GB sandbox it was killed twice with 1.7 GB of swap and passed with
+the memory hand-back and a 4 GB swap file (1.4 GB used). The disk
+(252 GB allowance) filled during `sec4`; old cards were removed with
+Marek's consent.
+
+**Checks.**
+
+| check | result |
+|---|---|
+| card_check --tiles | all PASS except `junction_marks`: 4 level-2 links at parcel (603,7544), nodes 771/772/774, differ from the level-1 link under them |
+| road_continuity | PASS, 0 breaks |
+| card_check --card against the base | PASS (46 tiles untouched, 4 rebuilt, level seams 0 failing) |
+| drive_check | FAIL: level-2 link not expanding at 4 places (52.3223,17.1390; 52.3785,17.2367; 53.5992,18.6181; 53.6838,18.6325), level 4 at the first two |
+| inter_resolve | 839,754 of 839,754 PASS |
+| point_resolve | 146,685 of 146,685 PASS |
+| addr_scope_check | first run FAIL (below), after the fix PASS: 473 newly empty scopes holding 0.18 % of the base rows, 0 lost kunta prefixes |
+| addr_resolve | PASS: 1,273,648 of 1,273,648 street records resolve; 754,166 of 1,082,183 same-parity neighbours join (69.7 %, bar 65 %); 42 min |
+
+The card of 2026-12-10 had 0 in `junction_marks` and a passing
+drive_check. Both new failures appear with upstream's rules in place of
+ours; their cause was not investigated.
+
+**Address scopes (our bug, found by upstream's new check).** The first
+run lost 8 kunta prefixes: SLAWNO (20.2.9.6) and the second rows of
+BOLESLAWIEC, SWIDNICA, OLESNICA, KOLNO, BRZEZINY, LIPNO, BRODNICA. A
+gmina name that occurs twice in the country (`gmina X` → `X (GMINA)` or
+`X`) took the rows of its first spelling only, so the addresses of one
+gmina went to its namesake in another voivodeship. Fix in `settle.py`:
+the key takes the rows of every spelling and picks by position, then
+prefers the row under the same parent.
+
+**Emulator** (leaf-hu-emulator, anonymous flash, card patched with
+`card_mapcode --from-nk1`, consent patch, audio transplant). Screens:
+project files `osm2leaf/poland-2026-12-15/`.
+
+| test | result |
+|---|---|
+| boot, London | boots; London drawn with the factory roads |
+| Wrocław map | drawn, OSM background |
+| Wrocław → Rzeszów | 271 mi, 4:24, on A4 |
+| Szczecin → Rzeszów | 395 mi, no restart |
+| Wrocław → Berlin | destination set (184 mi straight line), **no route computed** |
+| Poznań → Gniezno (through a drive_check fail point on S5) | 31 mi, 0:51 |
+| address WROCLAW, LEGNICKA 58 | range 1–164, route 3.7 mi |
+| village BIELEWO (KRZYWIN) | street BIELEWO, range 1–133 |
+| POI petrol stations near Wrocław | list of 100 (ORLEN, BP, CIRCLE K) |
+| charging stations near Wrocław | list of 100 (QWELLO, GREENWAY) |
+| motorway list | 27 routes; A1 has 92 exits |
+| address after the scope fix | city SLAWNO (GMINA) (POWIAT SLA…), one of the 8 lost scopes: street KOLONIA (WARSZKOWO, SLAWNO (GMINA)) listed, route from Wrocław 367 mi, 5:39 |
+
+Cross-border routing does not work although the roads abroad now stay on
+the card: upstream seals the coarse seams (edge entries into the rebuilt
+parcels get 0x3fff). For a Poland-only card this is accepted.
+
+Open: cause of the `junction_marks` and drive_check failures; the address
+step needs more than 16 GB; `trim()` and the card_check speed fix are on
+fork main only, not on an upstream PR branch.
