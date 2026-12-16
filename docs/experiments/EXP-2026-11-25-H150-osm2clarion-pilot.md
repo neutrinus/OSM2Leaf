@@ -970,3 +970,79 @@ parcels get 0x3fff). For a Poland-only card this is accepted.
 Open: cause of the `junction_marks` and drive_check failures; the address
 step needs more than 16 GB; `trim()` and the card_check speed fix are on
 fork main only, not on an upstream PR branch.
+
+## Addendum 2026-12-15 (2): the two failures found and fixed, seven upstream branches, the build made faster
+
+Marek: "Tak, poszukaj przyczyny", then "może warto popatrzeć czy umiemy to
+przyśpieszyć?" and whether memory falls too.
+
+**junction_marks (4 level-2 links, parcel (603,7544)).** Grodziecka in
+Siemianowice: two `tertiary_link` ways (40231499, 142972735) form a turning
+lens between the same two points, both marked. Level 2 keeps one whole and
+cuts the other at a point its simplify had dropped (`dropped_point`);
+`inside_piece` looked for that point on the thinned way and missed it, so
+the two level-2 pieces lost the mark their level-1 links carry. Fix:
+`inside_piece` reads `wy['full']` where the way has it.
+
+**drive_check (level 2 falls off at 4 places).** All four are where a
+divided road narrows to one two-way road (S5 at 52.3223,17.1390 and
+52.3785,17.2367; A1 at 53.5992,18.6181 and 53.6838,18.6325). OSM ends one
+carriageway at a short `motorway_link` onto the other; it touches that
+motorway only, so upstream's `ramp_kinds` reads it as a loop, a level-1
+road, and level 2 and above end with the carriageway. Fix:
+`carriageway_links()` gives a `motorway_link` that touches motorways only
+and has at one end nothing but the end of one motorway way its road's
+class and number. 5 links in Poland (the fifth on S6 at Gdynia).
+
+Fork main 8f9f513. After a rebuild from `roads`: card_check 33 PASS, 0
+FAIL (junction_marks: 619,371 links walked, none differing), drive_check
+PASS (L2 not expanding 0), card against base, address scopes, addr_resolve
+(1,273,648 of 1,273,648), inter (839,754), point (146,685) PASS.
+
+**Branches for upstream** (each one commit on cd083fe, texts in project
+files `osm2leaf/osm2clarion-upstream-prs-2026-12-15.md`): `pr-carriageway-end`,
+`pr-junction-mark-l2`, `pr-level5-link`, `pr-ferry-overlap` (test written
+for it), `pr-card-check`, `pr-addr-memory`, and `pr-map-year` merged with
+upstream main.
+
+**Build time, whole Poland, 4 cores and 16 GB.** Measured per step, old
+code (fork main 8f9f513) against new (374e137), same inputs:
+
+| step | before | after | peak memory after | what changed |
+|---|---|---|---|---|
+| roads | 32 min | 9 min | 5.9 GB | `rd_build.py --split` works out once what needs every way; each cell reads the ways within 0.5° of it; cells side by side |
+| coarse | 2 min | 2 min | 4.9 GB | |
+| background | 74 min | 27 min | 5.5 GB | extract filtered by key in the library (22 to 9 min); record shapes drawn in forked processes (52 to 17 min) |
+| addr | 29 min | 26 min | 13.9 GB | names folded once |
+| inter | 1 min | 1 min | 2.8 GB | |
+| point | 9 min | 10 min | 4.3 GB | |
+| ev | 5 min | 5 min | 4.4 GB | |
+| frway | 7 min | 6 min | 3.4 GB | |
+| master, card | 2 min | 1 min | | |
+| **roads to card** | **2 h 43 min** | **1 h 27 min** | | |
+| check | about 65 min | 15 min | 12.7 GB | addr_resolve parses a parcel once (42 min to 3.5); checks run side by side as memory allows |
+
+How the time was found: cProfile on one cell of `rd_build` (60 % of a
+cell's time went into rules run over the whole country's ways for every
+cell), py-spy on the live processes of the other steps (`bg_osm apply`: 31 %
+polygon unions, 9 % intersections; `addr_resolve`: 77 % in
+`shapes_of`, the same parcel parsed for every reference; address step: no
+single place, four passes over the extract about 30 %).
+
+Proof of no change: sha256 of every file of the work folder after the old
+build and after the new one. 152 of 153 are identical (tiles, coarse file,
+ADDRE, INTER, POINT, FRWAY, EV, shape indexes, sign lists); the one that
+differs is `bg.pickle`, where the filtered extract interleaves the kinds
+differently while each kind keeps its order (the reader groups by kind,
+and the tiles made from it are identical).
+
+A repeated build on the same extract also skips the background extract
+(stamp beside `bg.pickle`): 9 min less.
+
+**Memory.** Not lower for the step that sets the limit: the address step
+still peaks at 13.9 GB (the `placed` stage adds 6.3 GB) and needs swap on
+16 GB. card_check on the country's tiles takes 12.7 GB, drive_check 9.1.
+The roads step now takes 0.9 to 5.9 GB by cell, where every cell took 4 to
+6 before. Not done: the address step by voivodeship or with compact
+arrays; each of bg extract, addr (four times), pois, ev and frway still
+reads the 2.4 GB extract on its own (4 to 9 min each).
