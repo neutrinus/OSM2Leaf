@@ -1054,3 +1054,56 @@ name. Emulator on that card (map code, consent and audio patched the usual
 way): boots at Wrocław, map drawn, a route to Rzeszów (50°02'28" N,
 21°59'57" E) is computed and drawn; the map screen shows 229 mi to the
 destination.
+
+### Addendum 2026-12-16: fork on upstream 3c449fe, second review of the charging-station PR
+
+Upstream main moved from cd083fe to 3c449fe (38 commits, all 2026-12-15): our
+PR #5 (whole-Poland profile) and #6 (background from OSM) are merged there;
+tests and pyright now run on every pull request; road fixes (a road whole
+through a parcel corner, parcel-line crossings ranked with the neighbour's,
+coarse seams sealed over the area's own cells); stricter card_check (a
+cut-short road record and a level-2 node with no part-B block fail, a ring
+string is matched to its own parcel's ring nodes, only the base card's own
+failures are excused); QY7 labels spelled the factory's way instead of `?`;
+a `cws` step in area builds.
+
+Fork main = merge bc721fe (12 files in conflict). Choices: our `bg_osm.py`
+(parallel draw) with upstream's 61a8977 ported by hand; upstream's
+`ring_nodes` fix in card_check in place of our `ring_xy`; step list with
+`ev`, `frway` before `master` and `cws` between `card` and `check`. 1,339
+tests run, the one failure is `test_doctor.test_ze1_card_for_ze1`, which
+fails on plain upstream here too; pyright 0 errors in added lines. All nine
+`pr-*` branches are merged with 3c449fe and pushed.
+
+Second review of upstream PR #4 (charging stations), four points, fixed in
+`pr-ev-stations` a323fb6 and fork main c4ea6a7: the INFORMATION tail table
+of 42 blocks has no zero word (read stops where a block does not start at
+the last one's end); a card whose REFER002 is not the 2011 form stops
+`build_ev` with a message, and a kept station goes over as its stored
+bytes; `merge_twins` searches as many longitude cells as 25 m spans at the
+station's latitude; the default plugs drop `type2_cable` (Poland: 2,608
+stations to 2,569). The 15 REFER002 POINT files of the 2011 EU card (880
+stations) pass the new form check.
+
+Whole-Poland rebuild from `strip` on fork main c4ea6a7:
+
+| step | wall | peak |
+|---|---|---|
+| strip | 113 s | 0.4 GB |
+| roads | 718 s | 5.9 GB |
+| coarse | 154 s | 4.9 GB |
+| sec4 | 21 s | 0.6 GB |
+| background | 1899 s | 5.5 GB |
+| addr | 1659 s | 13.9 GB |
+| inter | 68 s | 2.8 GB |
+| point | 596 s | 4.3 GB |
+| ev | 328 s | 4.4 GB |
+| frway | 430 s | 3.4 GB |
+| card | 217 s | |
+| check | 1139 s | 12.9 GB |
+
+Strip to frway 1 h 40 min. Check step: 36 PASS, 0 FAIL; addr_resolve
+1,273,623 of 1,273,623, inter_resolve 839,562 of 839,562, point_resolve
+146,685 of 146,685; drive_check PASS (300 routes, 128,825 km, level-2 and
+level-4 routes with no link 0). Charging stations 2,562 on the card, FRWAY
+27 routes and 3,014 records. Not done: emulator run on this card.
