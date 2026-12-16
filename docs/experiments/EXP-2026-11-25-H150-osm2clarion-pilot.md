@@ -1046,3 +1046,11 @@ The roads step now takes 0.9 to 5.9 GB by cell, where every cell took 4 to
 6 before. Not done: the address step by voivodeship or with compact
 arrays; each of bg extract, addr (four times), pois, ev and frway still
 reads the 2.4 GB extract on its own (4 to 9 min each).
+
+Whole check step on the new build, run again after an environment restart
+(fork main ab204d1): 36 PASS, 0 FAIL, 1488 s wall with the final
+`card_verify` (about 10 min of it), peak 12.9 GB; the card got its final
+name. Emulator on that card (map code, consent and audio patched the usual
+way): boots at Wrocław, map drawn, a route to Rzeszów (50°02'28" N,
+21°59'57" E) is computed and drawn; the map screen shows 229 mi to the
+destination.
