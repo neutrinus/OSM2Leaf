@@ -1106,4 +1106,6 @@ Strip to frway 1 h 40 min. Check step: 36 PASS, 0 FAIL; addr_resolve
 1,273,623 of 1,273,623, inter_resolve 839,562 of 839,562, point_resolve
 146,685 of 146,685; drive_check PASS (300 routes, 128,825 km, level-2 and
 level-4 routes with no link 0). Charging stations 2,562 on the card, FRWAY
-27 routes and 3,014 records. Not done: emulator run on this card.
+27 routes and 3,014 records. Emulator on this card: boots at
+Wrocław, map with names and charger icons, a route to Rzeszów is drawn
+(229 mi to the destination on the map screen).
