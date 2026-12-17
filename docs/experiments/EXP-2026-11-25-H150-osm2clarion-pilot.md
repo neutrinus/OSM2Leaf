@@ -1153,3 +1153,32 @@ Szczecin to Rzeszów route drawn, 395 mi; charging station list near Wrocław
 choice; address OPOLE (WOJ. OPOLSKIE), OZIMSKA: route 61 mi, 1:27. Not
 checked in the emulator, as before: voice guidance and signposts on a
 guided drive (the screen freezes there on every card), postcode search.
+
+## Addendum 2026-12-17 (2): letters in the factory names of the 2011 EU card
+
+Upstream merged #18, #19, #21 and #23 (dc53af7); fork main aba5a4a differs
+from it by `frway = true` in the Poland profile, the card_check inner-node
+FAIL and the letters branch below.
+
+Inventory of every letter above ASCII in the names of the 2011 EU card
+(QSD-309-101; 33 countries, ADDRE street names and 2,727,806 POINT facility
+names). All names are upper case. The letters that occur are À Á Â Ã Ä Å Æ
+Ç È É Ê Ë Ì Í Î Ï Ñ Ò Ó Ô Õ Ö Ø Ù Ú Û Ü and nothing else: no ß, Ð, Þ, Ý.
+
+- ß: none; Germany has 671,793 street names with SS, facility names 147,412
+  with SS.
+- Đ: DJ in Croatia (TUDJMAN 112, DJURE 76, RUDJER 71, DJAKOV 29, against
+  TUDMAN 1, RUDER 1). The author confirmed both on his 2014 QY7 card and that
+  QY7 search keys spell DJ.
+- Ħ, ı, Ŧ, Ŋ, ĸ: no evidence; the card has no Malta, Turkey or Iceland.
+- Countries whose alphabet does not fit Latin-1 are written in plain ASCII,
+  the Latin-1 accents included: Poland has 12 names with a letter above ASCII
+  in 294,608 (ferry lines and German surnames; no Ó), Czechia 176 in 104,811
+  (Ü Ö Ä only), Slovakia 69 in 30,055, Croatia, Slovenia, Lithuania, Bulgaria
+  and Greece none. Romania keeps Â and Î, Estonia Õ Ä Ö Ü, Hungary Á É Í Ó Ö
+  Ú Ü with Ô Û for Ő Ű. osm2clarion keeps Ó in a Polish name (ZÓLKIEWSKIEGO);
+  the 2011 factory would write ZOLKIEWSKIEGO.
+
+Branch `pr-factory-letters` in the fork (Đ as DJ, ẞ as SS always on; a test
+that a QY7 key is cut from the card's spelling). The later images (2014,
+2016, 2019) could not be read: the image server answered 521 on 2026-12-17.
