@@ -1109,3 +1109,47 @@ level-4 routes with no link 0). Charging stations 2,562 on the card, FRWAY
 27 routes and 3,014 records. Emulator on this card: boots at
 Wrocław, map with names and charger icons, a route to Rzeszów is drawn
 (229 mi to the destination on the map screen).
+
+## Addendum 2026-12-17: fork on upstream b1b9533, review fixes, card for the car test
+
+Upstream main moved to b1b9533; it now holds our #7 (motorway list), #20
+(Poland profile options) and #22 (junction mark on level 2). Fork main =
+merge 2c8341e; 1,356 tests pass, pyright 0 errors in added lines. What the
+fork still has over upstream: the three speed-ups (upstream PRs #18 roads,
+#19 background, #21 checks), the ferry fix (#23), `frway = true` in the
+Poland profile and the card_check "inner node on a parcel line" FAIL.
+
+The author's comments on #18, #19, #21 and #23 were read on the public PR
+pages and fixed on the four branches (pr-fast-roads a180dc9,
+pr-fast-background e413a04, pr-fast-checks 7312b66, pr-ferry-overlap
+ef78c02), each merged with b1b9533. Among them: `run_many` gives rc 127 for
+a program that cannot start and never hangs; `jobs_for` returns 1 when free
+memory is unknown; `drawn_ahead` runs on a `ProcessPoolExecutor`.
+
+Whole-Poland rebuild from `strip` on fork main 2c8341e:
+
+| step | wall | peak |
+|---|---|---|
+| strip | 116 s | 0.4 GB |
+| roads | 641 s | 5.9 GB |
+| coarse | 151 s | 4.9 GB |
+| sec4 | 21 s | 0.6 GB |
+| background | 1915 s | 5.5 GB |
+| addr | 1736 s | 13.9 GB |
+| inter | 73 s | 2.8 GB |
+| point | 620 s | 4.3 GB |
+| ev | 334 s | 4.4 GB |
+| frway | 476 s | 3.4 GB |
+| card | 202 s | |
+| check | 1229 s | 12.9 GB |
+
+Strip to card 1 h 45 min. Check step: 36 PASS, 0 FAIL; addr_resolve
+1,273,623 of 1,273,623, inter_resolve 839,562 of 839,562, point_resolve
+146,685 of 146,685; drive_check PASS (300 routes, 128,825 km).
+
+Emulator (leaf-hu-emulator, card patched with map code, consent and audio):
+Szczecin to Rzeszów route drawn, 395 mi; charging station list near Wrocław
+(100 entries, nearest 500 yd); motorway list 27 routes, Entrance/Exit
+choice; address OPOLE (WOJ. OPOLSKIE), OZIMSKA: route 61 mi, 1:27. Not
+checked in the emulator, as before: voice guidance and signposts on a
+guided drive (the screen freezes there on every card), postcode search.
