@@ -88,3 +88,33 @@ python3 tools/skin_recolour.py CARD --from-skn pl.skn --perm green --replace ski
 python3 tools/speech_swap.py rename TBE00000.TTS --src BE --dst IT -o TIT00000.TTS   # and S*.GID, V*.AGM
 python3 tools/imgpatch.py --image CARD --file SPEECH/IT/TTS/TIT00000.TTS --from TIT00000.TTS --allow-resize
 ```
+
+## Addendum 2026-12-18: hearing the voice in the emulator
+
+Question: does the English voice really speak in the Italian (now "Polski")
+setting? leaf-hu-emulator had no SSI block, so no sound could be recorded.
+
+Method: neutrinus/leaf-hu-emulator PR #2 (branch `qy7-ssi-audio`): SSI
+registers at 0xffe00000/0x1fe00000 with SSISR reading idle, HPB-DMAC
+channels 12/13 paced at 22050 frames/s (the TTS archives' WAV header rate),
+`-global clarion-hpbdma.pcm-dump=PREFIX` writes the PCM. Card as above
+(Polish skin, BE voice under IT), language switched to row 6, car moved
+along the A4 west of Wrocław (`drive_route.py`, scratch `a4s.gpx`), route
+by coordinates to 51°01'11" N 17°01'11" E, then A4 eastbound at 80 km/h
+(`a4r.gpx`). Speech recognised offline with pocketsphinx 5 (en-us model).
+
+Observations:
+- Without the SSI model the driver writes SSICR 0x1c09c033 / 0x1009c033 /
+  0x0009c03a and then polls SSISR (+0x10004) forever; with the first DMA
+  model (whole plane at once, no pacing) only the first plane of each sound
+  came out.
+- Settings > Volume > guidance "+": 0.5 s sample on channel 12.
+- Route run (au8): 815,104 bytes = 9.2 s at 22050 Hz, mono written as
+  identical L/R pairs. pocketsphinx: "assuming guidance to your destination
+  to you on the current route in about two kilometers on and a four
+  hundred ...", i.e. English guidance.
+
+Interpretation: the English (BE) archives renamed into the IT slot are
+loaded and spoken when the unit is set to the Italian slot. The exact
+sentence and the true SSI clock are not established (pacing only changes
+timing, not the samples). Car test still to do.
