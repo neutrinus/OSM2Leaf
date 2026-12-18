@@ -272,6 +272,31 @@ bundled libpng (C-6506). Which object id maps to which ROM image is
   from the card (the part number is the same string the version database
   reports).
 
+## Image records and a repacked skin (H152)
+
+Read from the EU 2011 file and run at L4
+([`../experiments/EXP-2026-12-18-H152-skin-recolour.md`](../experiments/EXP-2026-12-18-H152-skin-recolour.md)).
+
+Every asset of section 3 is named by exactly one 28-byte record of the object
+tree (3,120 records for 3,120 assets; record type 0, 16 of type 128):
+
+| Record bytes | Field | Status |
+| --- | --- | --- |
+| `+0..3` | `u24` size = 28, `u8` type | known |
+| `+4..7` | `07 01 00 00` (15 `07 41`, 1 `07 81`) | OBSERVED |
+| `+8..11` | `u16`, `u8` format, `u8` 0 | format known |
+| `+12..15` | `u16` width, `u16` height | known |
+| `+16..19` | `ff ff ff ff` (PNG) / `00 ff ff 00` (RGB565) | OBSERVED |
+| `+20..23` | 0 | known |
+| `+24..27` | file offset of the asset's length word | known (L4) |
+
+Formats: `0x20` PNG; `0x37` zlib stream of width x height little-endian RGB565
+pixels (the 109 "zlib" assets; the first is the 800 x 480 background);
+`0x07`/`0x17` raw. `tools/skin_recolour.py` permutes the colour channels of
+every PNG and RGB565 asset, packs section 3 again, rewrites the offset words
+and keeps the file length; the unit software in the emulator loads the result
+and draws it (L4). Text colours are not images and do not change.
+
 ## UI text pools (M1.49)
 
 The object tree also carries the **user-visible UI strings**: the language
