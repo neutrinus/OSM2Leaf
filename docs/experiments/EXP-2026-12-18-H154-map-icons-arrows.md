@@ -90,3 +90,12 @@ python3 tools/rom_png.py --selftest && python3 tools/navi_icons.py --selftest
 ```
 
 No vendor pixels are committed: the tools change the card's own pictures.
+
+## Addendum (2026-12-18): own POI icons
+
+Marek: the recoloured factory glyphs are not readable enough; use Bootstrap
+Icons. `navi_icons.py replace DIR` writes `NNN.png` (RGBA, alpha < 128 ->
+key 0x7c00) into record NNN, size checked, both copies, SUM4. 63 drawings in
+`skins/green-grid/map-icons/` (55 POI at 24 x 22 and 8 EV charger icons at 42/32, opaque dark tile with a cut corner,
+so the key question does not arise for them). Checked on the map in the
+emulator (run grid16).

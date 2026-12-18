@@ -111,6 +111,7 @@ and fix both checksums; nothing moves (EXP-2026-12-18-H154).
 ```bash
 python3 tools/rom_png.py CARD.img green --write      # car arrow (2D and 3D view) red -> green, lane arrows white -> green
 python3 tools/navi_icons.py CARD.img green --write   # map POI glyphs grey -> green, blue icons -> green
+python3 tools/navi_icons.py CARD.img replace skins/green-grid/map-icons --write   # then: own Bootstrap POI icons
 ```
 
 Both are safe to run twice. Keep a copy of the card image from before: the

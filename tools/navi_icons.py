@@ -21,6 +21,7 @@ fixes both sums.  Pixels are changed in place, so nothing moves.
 Usage:
   navi_icons.py CARD.img list
   navi_icons.py CARD.img green [--write]
+  navi_icons.py CARD.img replace DIR [--write]    # DIR/NNN.png, own drawings (skins/green-grid/map-icons)
   navi_icons.py --selftest
 
 ``green``: the 22 x 24 map POI set: grey glyph -> theme green (#3cff78 for
@@ -35,6 +36,7 @@ import os
 import re
 import struct
 import sys
+import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rom_png as P  # noqa: E402
@@ -83,6 +85,55 @@ def _glyph(v):
 def _gmax(v):
     r, g, b = v >> 10 & 31, v >> 5 & 31, v & 31
     return (v & 0x8000) | r << 10 | max(g, b) << 5 | min(g, b)
+
+
+def png_rgba(blob):
+    """(width, height, RGBA rows) of an 8-bit RGBA PNG without interlace (stdlib)."""
+    cs = list(P.R.png_chunks(blob))
+    w, h, depth, ctype, _, _, lace = struct.unpack(">IIBBBBB", cs[0][1])
+    if depth != 8 or lace or ctype != 6:
+        raise ValueError("need an 8-bit RGBA PNG")
+    raw = zlib.decompress(b"".join(d for t, d in cs if t == b"IDAT"))
+    return w, h, P.R._unfilter(raw, w, h, 4)[1]
+
+
+def rgba_to_555(w, h, rows):
+    """Big-endian RGB555 words; alpha < 128 -> the key 0x7c00, other pure red nudged off the key."""
+    out = []
+    for row in rows:
+        for i in range(0, 4 * w, 4):
+            r, g, b, a = row[i:i + 4]
+            if a < 128:
+                out.append(KEY)
+                continue
+            v = (r >> 3) << 10 | (g >> 3) << 5 | (b >> 3)
+            out.append(v ^ 1 if v == KEY else v)
+    return out
+
+
+def replace(data, table, folder):
+    """Put NNN.png (record number as in `list`) into its record; the PNG is the picture as drawn
+    (width = the record's second u16, height = the first)."""
+    done = 0
+    for name in sorted(os.listdir(folder)):
+        m = re.fullmatch(r"(\d+)\.png", name)
+        if not m:
+            continue
+        i = int(m.group(1))
+        if i >= len(table):
+            raise SystemExit("navi_icons: %s: no record %d" % (name, i))
+        o, a, b = table[i]
+        with open(os.path.join(folder, name), "rb") as f:
+            w, h, rows = png_rgba(f.read())
+        if (w, h) != (b, a):
+            raise SystemExit("navi_icons: %s is %dx%d, record %d needs %dx%d" % (name, w, h, i, b, a))
+        new = struct.pack(">%dH" % (a * b), *rgba_to_555(w, h, rows))
+        for c in P.COPIES:
+            data[c + o + 12:c + o + 12 + 2 * a * b] = new
+        done += 1
+    for c in P.COPIES:
+        struct.pack_into("<I", data, c + P.NKOK_SUM4, P.sum4(data, c))
+    return done
 
 
 def recolour(data, table):
@@ -145,6 +196,17 @@ def selftest():
     ok("a second run changes nothing", px2 == px)
     px = struct.unpack_from(">H", data, P.COPIES[1] + t[1][0] + 14)[0]
     ok("blue -> green", px == 31 << 5)
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        row = b"\x00" + bytes([0, 255, 0, 255] * 23 + [0, 0, 0, 0])
+        ih = struct.pack(">IIBBBBB", 24, 22, 8, 6, 0, 0, 0)
+        png = P.R.PNG_SIG + P.R.png_chunk(b"IHDR", ih) + P.R.png_chunk(b"IDAT", zlib.compress(row * 22)) + P.R.png_chunk(b"IEND", b"")
+        with open(os.path.join(td, "000.png"), "wb") as f:
+            f.write(png)
+        ok("replace one record", replace(data, t, td) == 1)
+        px = struct.unpack_from(">24H", data, P.COPIES[1] + t[0][0] + 12)
+        ok("green pixel and transparent -> key", px[0] == 31 << 5 and px[23] == KEY)
+        ok("SUM4 still right", check(data) == t)
     print("selftest:", "PASS" if not bad else "FAIL")
     return 1 if bad else 0
 
@@ -152,7 +214,8 @@ def selftest():
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("image", nargs="?")
-    ap.add_argument("cmd", nargs="?", choices=("list", "green"))
+    ap.add_argument("cmd", nargs="?", choices=("list", "green", "replace"))
+    ap.add_argument("dir", nargs="?", help="replace: folder with NNN.png")
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args(argv)
@@ -167,8 +230,14 @@ def main(argv=None):
             print("%03d  0x%07x  %dx%d" % (i, o, w, h))
         print("%d records" % len(table))
         return 0
-    done = recolour(data, table)
-    print("recoloured %d icon records" % done)
+    if a.cmd == "replace":
+        if not a.dir:
+            ap.error("replace needs a folder")
+        done = replace(data, table, a.dir)
+        print("replaced %d icon records" % done)
+    else:
+        done = recolour(data, table)
+        print("recoloured %d icon records" % done)
     if a.write:
         with open(a.image, "r+b") as f:
             for c in P.COPIES:
