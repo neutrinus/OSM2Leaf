@@ -94,3 +94,89 @@ not grow. Text colours live in the object tree and are a separate decode. A
 skin larger than the file needs the TFAT chain extended (both FAT copies and
 the directory entry) and the section-4 tag and trailer moved; not tried.
 Skin slots `002`..`004` and who calls `CApi_SetSkinID` remain open.
+
+## Addendum 2026-12-18 (2): new images, not only new colours
+
+Question: does the unit software draw images that were drawn from scratch
+(other pixels, other packed sizes) when they replace factory images of the
+same width and height?
+
+Method.
+
+1. `tools/skin_recolour.py` gained `--list` (number, size, format, offset of
+   every image in file order), `--replace DIR` (`DIR/NNNN.png` replaces image
+   `NNNN`; an RGB565 image is converted from the PNG with a small PNG reader)
+   and `--out-skn`. `--perm rgb` leaves the other images alone.
+2. Which images a screen uses was found by matching every image of the skin
+   against a screenshot of that screen (opaque pixels only), then by runs of
+   same-height images in file order.
+3. 355 images were drawn (`skins/green-grid/`): background, button slices,
+   icons, scroll buttons, BACK, title line.
+4. Card: Poland card with the three unit patches, as in the first part.
+   `python3 tools/skin_recolour.py CARD --from-skn factory.skn --perm rbg --replace skins/green-grid --write`
+   and a boot in leaf-hu-emulator with the owner's unit flash.
+
+Controls: `skin_recolour.py --selftest` (28 checks; a replacement of another
+size and a number past the last image are refused; the PNG reader is checked
+on rows with filter 0 and Up). Falsifier: a broken or missing image on any
+screen, or a load line other than `Skins = 36905`.
+
+Observations.
+
+- Image numbers (file order, EU 2011 skin). Background: 381 (800 x 480
+  RGB565). Asset 3118 has an 800 x 480 record too, but its stream is 259,200
+  B, not 768,000: it is not a full-screen picture. Title line: 791 (800 x
+  14, drawn at y = 58). Header strips: 725, 726, 790. BACK: 792..798 (117 x
+  51, seven states; the body is 112 x 46).
+- A button is three images in file order, left, middle, right; the middle is
+  stretched. MENU large: 2629..2643 (12, 12, 20 wide, 185 high, five states);
+  MENU wide: 2644..2658 (99 high). List rows: 112..129 and 133..141 (94, 30,
+  79 x 58). Other families replaced: 21, 27, 30, 33 (x 116), 45, 51..56 (x
+  174), 57..68, 72..77 (x 58), 400..429 (x 53), 444..473 (x 47), 661..675 (x
+  160), 731..745 (x 53), 746..760 (x 47), 841..852, 2740..2751 (x 69),
+  2560..2562, 2566..2595 (x 53), 2602..2625 (x 47), 3066..3080 (x 165). The
+  opaque part of the assembled factory button is its body; the rest of the
+  image is the shadow.
+- States, read from the factory colours: an orange body is the selected row,
+  a light body is the pressed state, a dark body with a dim edge is the
+  disabled one.
+- MENU icons: 2660 Destination, 2661 Information, 2662 Route, 2663 Settings
+  (144 x 104), 2659 CARWINGS, 2664 Phone (96 x 60). Round scroll buttons:
+  79..105 and 160..184 (55 x 56 single, 55 x 57 double). Charging icons in
+  lists: 1655..1662.
+- Result. 2,650 PNG and 108 RGB565 recoloured, 355 replaced, 7 kept; section
+  3 uses 4,283,628 of 4,579,316 B (the new background packs far smaller than
+  the factory one). `AUI SKN: Load Time = 301 ms, Skins = 36905`. MENU,
+  Destination, the charging station list and the motorway list draw the new
+  images with no broken image; the middle slices stretch as the factory ones
+  did; text colours are unchanged.
+- Not from the skin: the charging-station symbols on the map itself.
+
+Interpretation. Any image may be redrawn at its own size (L4, emulator). The
+skin has no single "button" picture: a new look means redrawing each
+three-slice family. Not tested in a car.
+
+### Addendum 2, later the same day: keep orange, more families
+
+- `--perm green` (new): green = max(green, blue), blue = min(green, blue) on
+  every pixel, so blue turns green and orange (the selected row, the country
+  name) stays orange; every PNG row keeps its filter type, so section 3
+  stays within its room. An RGB565 asset whose stream is not width x height
+  pixels (image 3118: 259,200 B for an 800 x 480 record) is left alone in this
+  mode.
+- 382 images replaced (`skins/green-grid/`): the families above plus
+  1172..1198 (126 x 79, grid buttons of Settings, Information, Route, Phone,
+  CARWINGS), the BACK states, the scroll buttons 79..105 and 160..184, the
+  charging icons 1655..1662; the background carries `READY.` and a small
+  caption in the bottom right corner.
+- `python3 tools/skin_recolour.py CARD --from-skn factory.skn --perm green --replace skins/green-grid --write`:
+  2,623 PNG and 107 RGB565 recoloured, 8 kept, 382 replaced; section 3 uses
+  4,372,840 of 4,579,316 B. The pixels equal those of the skin booted in the
+  emulator (every image compared after decoding).
+- Emulator: 15 screens looked at (MENU, Destination, country list with map,
+  New Address, POI list, charging stations, motorway list, Information and
+  Traffic Information, Route, Phone with its message box, CARWINGS, Settings,
+  Navigation settings, Volume and Beeps, map menu). No broken image; the
+  orange country name and selected row stay orange; text colours unchanged.
+- Left factory-shaped (recoloured only): the volume `-`/`+` frames, the
+  phone message box frame, the TMC and zoom buttons on the map.

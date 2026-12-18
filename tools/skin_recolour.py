@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Recolour the whole player skin of a ZE0 card image (EXP H151).
+"""Recolour the player skin of a ZE0 card image and put new images in (EXP H152).
 
 The player skin is ``\\SystemSD2\\SkinChange\\001\\substance.skn`` on the TFAT16
 tail volume (docs/format/skins.md).  Its images are listed by 28-byte records
@@ -18,6 +18,11 @@ section 3 again, rewrites each record's offset word and keeps the file length,
 so the file's cluster chain on the card is written back in place.  A channel
 permutation is done on the PNG's filtered bytes (PNG filters work per channel),
 so every row keeps its filter and the stream packs to about its old size.
+
+``--list`` prints every image with its number; ``--replace DIR`` puts the
+files ``DIR/NNNN.png`` in place of the images with those numbers (same width
+and height; 8-bit RGB or RGBA; an RGB565 image is converted).  ``--perm rgb``
+keeps the colours of the rest.
 
 Standard library only.  Vendor data is never committed; the self-test builds
 its own skin.
@@ -103,6 +108,197 @@ def rgb565_perm(blob, perm):
     return zlib.compress(out.tobytes(), 6)      # level 6 keeps the factory's 78 9c header
 
 
+def png_pixels(blob):
+    """(width, height, RGB bytes) of an 8-bit RGB or RGBA PNG, not interlaced."""
+    cs = list(png_chunks(blob))
+    if blob[:8] != PNG_SIG or not cs or cs[0][0] != b"IHDR":
+        raise ValueError("not a PNG")
+    w, h, depth, ctype, _, _, lace = struct.unpack(">IIBBBBB", cs[0][1])
+    if depth != 8 or lace or ctype not in (2, 6):
+        raise ValueError("only 8-bit RGB or RGBA PNG without interlace")
+    bpp = 3 if ctype == 2 else 4
+    stride = w * bpp
+    raw = zlib.decompress(b"".join(d for t, d in cs if t == b"IDAT"))
+    if len(raw) != (stride + 1) * h:
+        raise ValueError("PNG data is %d bytes, not %d" % (len(raw), (stride + 1) * h))
+    prev, out = bytearray(stride), bytearray()
+    for y in range(h):
+        f = raw[y * (stride + 1)]
+        row = bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for i in range(stride):
+            a = row[i - bpp] if i >= bpp else 0
+            b = prev[i]
+            c = prev[i - bpp] if i >= bpp else 0
+            if f == 1:
+                row[i] = (row[i] + a) & 255
+            elif f == 2:
+                row[i] = (row[i] + b) & 255
+            elif f == 3:
+                row[i] = (row[i] + (a + b) // 2) & 255
+            elif f == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                row[i] = (row[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+            elif f:
+                raise ValueError("PNG filter %d" % f)
+        prev = row
+        for i in range(0, stride, bpp):
+            out += row[i:i + 3]
+    return w, h, bytes(out)
+
+
+def _unfilter(raw, w, h, bpp):
+    """Rows of a PNG's filtered bytes -> (filter types, unfiltered rows)."""
+    stride = w * bpp
+    prev, types, rows = bytearray(stride), [], []
+    for y in range(h):
+        f = raw[y * (stride + 1)]
+        row = bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        if f == 1:
+            for i in range(bpp, stride):
+                row[i] = (row[i] + row[i - bpp]) & 255
+        elif f == 2:
+            row = bytearray((a + b) & 255 for a, b in zip(row, prev))
+        elif f == 3:
+            for i in range(stride):
+                a = row[i - bpp] if i >= bpp else 0
+                row[i] = (row[i] + (a + prev[i]) // 2) & 255
+        elif f == 4:
+            for i in range(stride):
+                a = row[i - bpp] if i >= bpp else 0
+                b = prev[i]
+                c = prev[i - bpp] if i >= bpp else 0
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                row[i] = (row[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        elif f:
+            raise ValueError("PNG filter %d" % f)
+        types.append(f)
+        rows.append(row)
+        prev = row
+    return types, rows
+
+
+def _filter(types, rows, bpp):
+    """The inverse of _unfilter: every row keeps its filter type."""
+    out = bytearray()
+    prev = bytes(len(rows[0])) if rows else b""
+    zero = bytes(bpp)
+    for f, row in zip(types, rows):
+        out.append(f)
+        if f == 0:
+            out += row
+        elif f == 1:
+            out += bytes((x - a) & 255 for x, a in zip(row, zero + row))
+        elif f == 2:
+            out += bytes((x - b) & 255 for x, b in zip(row, prev))
+        elif f == 3:
+            out += bytes((x - (a + b) // 2) & 255 for x, a, b in zip(row, zero + row, prev))
+        else:
+            for x, a, b, c in zip(row, zero + row, prev, zero + prev):
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                out.append((x - (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255)
+        prev = row
+    return bytes(out)
+
+
+def png_green(blob):
+    """PNG with blue turned green and orange left alone: green = max(g, b), blue = min(g, b).
+
+    Every row keeps its filter type, so the stream packs to about its old size."""
+    cs = list(png_chunks(blob))
+    w, h, depth, ctype, _, _, lace = struct.unpack(">IIBBBBB", cs[0][1])
+    if depth != 8 or lace or ctype not in (2, 3, 6):
+        return blob
+    out = []
+    if ctype == 3:
+        for t, d in cs:
+            if t == b"PLTE":
+                p = bytearray(d)
+                p[1::3] = bytes(map(max, d[1::3], d[2::3]))
+                p[2::3] = bytes(map(min, d[1::3], d[2::3]))
+                d = bytes(p)
+            out.append((t, d))
+        return PNG_SIG + b"".join(png_chunk(t, d) for t, d in out)
+    bpp = 3 if ctype == 2 else 4
+    raw = zlib.decompress(b"".join(d for t, d in cs if t == b"IDAT"))
+    if len(raw) != (1 + w * bpp) * h:
+        return blob
+    types, rows = _unfilter(raw, w, h, bpp)
+    for row in rows:
+        g, b = bytes(row[1::bpp]), bytes(row[2::bpp])
+        row[1::bpp] = bytes(map(max, g, b))
+        row[2::bpp] = bytes(map(min, g, b))
+    z = zlib.compress(_filter(types, rows, bpp), 9)
+    done = False
+    for t, d in cs:
+        if t == b"IDAT":
+            if not done:
+                out.append((t, z))
+                done = True
+        elif t not in DROP:
+            out.append((t, d))
+    return PNG_SIG + b"".join(png_chunk(t, d) for t, d in out)
+
+
+def rgb565_green(blob):
+    v = array.array("H", zlib.decompress(blob))
+    if sys.byteorder == "big":
+        v.byteswap()
+    for k, x in enumerate(v):
+        g, b = x >> 5 & 63, (x & 31) << 1
+        if b > g:
+            v[k] = x & 0xF800 | b << 5 | g >> 1
+    if sys.byteorder == "big":
+        v.byteswap()
+    return zlib.compress(v.tobytes(), 6)
+
+
+GREEN = "green"     # in place of a channel order
+
+
+def png_size(blob):
+    if blob[:8] != PNG_SIG:
+        raise ValueError("not a PNG")
+    return struct.unpack_from(">II", blob, 16)
+
+
+def rgb565_from_png(blob):
+    """zlib stream of little-endian RGB565 pixels made from a PNG."""
+    w, h, px = png_pixels(blob)
+    out = array.array("H", (px[i] >> 3 << 11 | px[i + 1] >> 2 << 5 | px[i + 2] >> 3 for i in range(0, len(px), 3)))
+    if sys.byteorder == "big":
+        out.byteswap()
+    return zlib.compress(out.tobytes(), 6)
+
+
+def replacements(folder):
+    """{image number: PNG bytes} from files named NNNN.png (NNNN = the number `--list` prints)."""
+    repl = {}
+    for name in sorted(os.listdir(folder)):
+        stem, ext = os.path.splitext(name)
+        if ext.lower() == ".png" and stem.isdigit():
+            with open(os.path.join(folder, name), "rb") as f:
+                repl[int(stem)] = f.read()
+    return repl
+
+
+def images(d):
+    """[(number, asset offset, format, width, height, length)] in file order."""
+    secs = skn_info.skn_parse(bytes(d))["sections"]
+    s2, s3, s4 = secs["sec2"], secs["sec3"], secs["sec4"]
+    recs = image_records(d, s2)
+    out, o = [], s3 + 8
+    while o + 4 <= s4:
+        ln = skn_info.u32(d, o)
+        if not ln or o + 4 + ln > s4 or o not in recs:
+            break
+        r = recs[o][0]
+        out.append((len(out), o, d[r + 10], struct.unpack_from("<H", d, r + 12)[0],
+                    struct.unpack_from("<H", d, r + 14)[0], ln))
+        o = (o + 4 + ln + 3) & ~3
+    return out
+
+
 def image_records(d, s2):
     """asset offset -> [record offsets] for the 28-byte image records."""
     recs, o = {}, 0x30
@@ -116,15 +312,20 @@ def image_records(d, s2):
     return recs
 
 
-def recolour(d, perm):
-    """Return (new skn bytes, stats).  The length does not change."""
+def recolour(d, perm, repl=None):
+    """Return (new skn bytes, stats).  The length does not change.
+
+    `perm` None keeps the colours; `repl` {image number: PNG bytes} puts new
+    images in (same width and height as the record says; an RGB565 image is
+    converted from the PNG)."""
+    repl = dict(repl or {})
     d = bytearray(d)
     secs = skn_info.skn_parse(bytes(d))["sections"]
     s2, s3, s4 = secs["sec2"], secs["sec3"], secs["sec4"]
     recs = image_records(d, s2)
     out, moved = bytearray(), {}
-    st = {"png": 0, "rgb565": 0, "kept": 0}
-    o = s3 + 8
+    st = {"png": 0, "rgb565": 0, "kept": 0, "replaced": 0}
+    o, num = s3 + 8, -1
     while o + 4 <= s4:
         ln = skn_info.u32(d, o)
         if not ln or o + 4 + ln > s4:
@@ -133,11 +334,27 @@ def recolour(d, perm):
             raise ValueError("asset at %#x has %d image records" % (o, len(recs.get(o, ()))))
         blob = bytes(d[o + 4:o + 4 + ln])
         fmt = d[recs[o][0] + 10]
-        if blob[:8] == PNG_SIG:
-            new = png_perm(blob, perm)
+        num += 1
+        if num in repl:
+            new = repl.pop(num)
+            size = struct.unpack_from("<HH", d, recs[o][0] + 12)
+            if fmt not in (FMT_PNG, FMT_RGB565) or tuple(png_size(new)) != size:
+                raise ValueError("image %d is %dx%d format %#x, the new one is %dx%d"
+                                 % ((num,) + size + (fmt,) + tuple(png_size(new))))
+            if fmt == FMT_RGB565:
+                new = rgb565_from_png(new)
+            st["replaced"] += 1
+        elif perm is None:
+            new = blob
+            st["kept"] += 1
+        elif blob[:8] == PNG_SIG:
+            new = png_green(blob) if perm == GREEN else png_perm(blob, perm)
             st["png"] += 1
+        elif fmt == FMT_RGB565 and blob[:1] == b"\x78" and perm == GREEN and len(zlib.decompress(blob)) != 2 * int.from_bytes(d[recs[o][0] + 12:recs[o][0] + 14], "little") * int.from_bytes(d[recs[o][0] + 14:recs[o][0] + 16], "little"):
+            new = blob          # not width x height pixels (EU 2011: image 3118); left alone
+            st["kept"] += 1
         elif fmt == FMT_RGB565 and blob[:1] == b"\x78":
-            new = rgb565_perm(blob, perm)
+            new = rgb565_green(blob) if perm == GREEN else rgb565_perm(blob, perm)
             st["rgb565"] += 1
         else:
             new = blob
@@ -145,6 +362,8 @@ def recolour(d, perm):
         moved[o] = s3 + 8 + len(out)
         out += struct.pack("<I", len(new)) + new + bytes(-len(new) % 4)
         o = (o + 4 + ln + 3) & ~3
+    if repl:
+        raise ValueError("no image numbered %s" % ", ".join(map(str, sorted(repl))))
     room = s4 - (s3 + 8)
     if len(out) > room:
         raise ValueError("the images need %d bytes, section 3 has %d" % (len(out), room))
@@ -260,6 +479,36 @@ def selftest():
         check("a skin whose images do not fit is refused", True)
     finally:
         png_perm = keep
+    # --perm green
+    for ft in range(5):
+        rows0 = [bytearray((10, 20, 200, 255, 250, 140, 0, 255, 7, 9, 8, 1)), bytearray((1, 2, 3, 4, 90, 80, 70, 60, 0, 255, 0, 9))]
+        raw_f = _filter([ft, ft], rows0, 4)
+        check("PNG filter %d: filter then unfilter gives the rows back" % ft, _unfilter(raw_f, 3, 2, 4)[1] == rows0)
+    mix = (PNG_SIG + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 3, 2, 8, 6, 0, 0, 0))
+           + png_chunk(b"IDAT", zlib.compress(_filter([4, 1], rows0, 4), 9)) + png_chunk(b"IEND", b""))
+    gr = png_green(mix)
+    gt, grows = _unfilter(zlib.decompress(b"".join(c for t, c in png_chunks(gr) if t == b"IDAT")), 3, 2, 4)
+    check("green: blue (10,20,200) became (10,200,20), orange (250,140,0) stayed", bytes(grows[0][:8]) == bytes((10, 200, 20, 255, 250, 140, 0, 255)))
+    check("green: every row keeps its filter type", gt == [4, 1])
+    check("green: RGB565 blue became green, red stayed", struct.unpack("<4H", zlib.decompress(rgb565_green(buf)))[:3] == (0x07C0, 0x07E0, 0xF800))
+    # replacements
+    new_png = _png(5, 3, (1, 2, 3, 255))
+    two = (PNG_SIG + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 0))
+           + png_chunk(b"IDAT", zlib.compress(b"\0\xff\0\0\0\xff\0" + b"\2\0\0\xff\0\1\0", 9)) + png_chunk(b"IEND", b""))
+    check("PNG decoder: rows with filter 0 and Up", png_pixels(two) == (2, 2, bytes((255, 0, 0, 0, 255, 0, 255, 0, 255, 0, 0, 0))))
+    rep, st2 = recolour(d, None, {0: new_png, 1: two})
+    rr = sorted(image_records(rep, secs["sec2"]))
+    got = [rep[o + 4:o + 4 + skn_info.u32(rep, o)] for o in rr]
+    check("replaced PNG goes in as given", got[0] == new_png and st2["replaced"] == 2)
+    check("replaced RGB565 is made from the PNG", struct.unpack("<4H", zlib.decompress(got[1])) == (0xF800, 0x07E0, 0xF81F, 0))
+    check("without a permutation the rest is untouched", got[2] == raw7 and len(rep) == len(d))
+    for label, bad_repl in (("a new image of another size is refused", {0: two}), ("a number past the last image is refused", {9: new_png})):
+        try:
+            recolour(d, None, bad_repl)
+            check(label, False)
+        except ValueError:
+            check(label, True)
+    check("images() lists number, format and size", [(n, f, w, h) for n, _, f, w, h, _ in images(d)] == [(0, FMT_PNG, 5, 3), (1, FMT_RGB565, 2, 2), (2, 0x07, 3, 2)])
     print("selftest:", "PASS" if ok else "FAIL")
     return 0 if ok else 1
 
@@ -267,16 +516,20 @@ def selftest():
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("image", nargs="?", help="card image")
-    ap.add_argument("--perm", default="rbg", help="channel order of the new image, e.g. rbg: new green = old blue")
+    ap.add_argument("--perm", default="rbg", help="channel order of the new image, e.g. rbg: new green = old blue; "
+                    "or 'green': blue turns green, orange stays (green = max(g, b), blue = min(g, b))")
     ap.add_argument("--from-skn", help="start from this .skn (a factory copy) instead of the card's")
     ap.add_argument("--save-skn", help="write the card's current .skn here before anything else")
+    ap.add_argument("--replace", metavar="DIR", help="put the images NNNN.png of this folder in (after the recolour)")
+    ap.add_argument("--list", action="store_true", help="print number, size and format of every image and stop")
+    ap.add_argument("--out-skn", help="also write the new .skn here")
     ap.add_argument("--write", action="store_true", help="write the recoloured skin into the image")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args(argv)
     if a.selftest:
         return selftest()
-    if not a.image or sorted(a.perm) != ["b", "g", "r"]:
-        ap.error("need an image and a --perm made of r, g and b")
+    if not a.image or (a.perm != GREEN and sorted(a.perm) != ["b", "g", "r"]):
+        ap.error("need an image and a --perm made of r, g and b, or --perm green")
     cur, chain, data_off, clus = card_skn(a.image)
     if a.save_skn:
         with open(a.save_skn, "wb") as f:
@@ -287,10 +540,18 @@ def main(argv=None):
             src = f.read()
         if len(src) != len(cur):
             raise SystemExit("%s is %d bytes, the card's skin is %d" % (a.from_skn, len(src), len(cur)))
-    new, st = recolour(src, tuple("rgb".index(c) for c in a.perm))
+    if a.list:
+        for n, off, fmt, w, h, ln in images(src):
+            print("%04d  %4dx%-4d  format %#04x  %7d bytes  at %#x" % (n, w, h, fmt, ln, off))
+        return 0
+    perm = None if a.perm == "rgb" else GREEN if a.perm == GREEN else tuple("rgb".index(c) for c in a.perm)
+    new, st = recolour(src, perm, replacements(a.replace) if a.replace else None)
+    if a.out_skn:
+        with open(a.out_skn, "wb") as f:
+            f.write(new)
     chk = skn_info.skn_parse(new)["assets"]
-    print("recoloured: %d PNG, %d RGB565, %d kept; section 3 uses %d of %d bytes" %
-          (st["png"], st["rgb565"], st["kept"], st["bytes"], st["room"]))
+    print("recoloured: %d PNG, %d RGB565, %d kept, %d replaced; section 3 uses %d of %d bytes" %
+          (st["png"], st["rgb565"], st["kept"], st["replaced"], st["bytes"], st["room"]))
     print("check: %d assets, %d complete PNG, %d zlib streams" % (chk["count"], chk["png_complete"], chk["zlib_ok"]))
     if a.write:
         write_back(a.image, new, chain, data_off, clus)

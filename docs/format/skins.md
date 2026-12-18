@@ -297,6 +297,13 @@ every PNG and RGB565 asset, packs section 3 again, rewrites the offset words
 and keeps the file length; the unit software in the emulator loads the result
 and draws it (L4). Text colours are not images and do not change.
 
+`--list` numbers the images in file order and `--replace DIR` puts `NNNN.png`
+files in (same width and height). A button is three consecutive images
+(left, middle, right; the middle is stretched) per state; the MENU screen
+uses 2629..2658 for its buttons and 2659..2664 for its icons, the list rows
+112..141, BACK 792..798, the background is 381. `skins/green-grid/` is a set
+of 355 own drawings that the emulator draws (EXP H152, addendum 2). The boot animation is a separate file: `docs/format/assets.md` §OPNG, EXP H153.
+
 ## UI text pools (M1.49)
 
 The object tree also carries the **user-visible UI strings**: the language
