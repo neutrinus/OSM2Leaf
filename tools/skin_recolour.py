@@ -240,13 +240,17 @@ def png_green(blob):
     return PNG_SIG + b"".join(png_chunk(t, d) for t, d in out)
 
 
+KEY565 = 0x03FF    # colour key of the RGB565 assets (0,124,248): drawn as transparent
+
+
 def rgb565_green(blob):
+    """Blue -> green like png_green; the colour key 0x03ff stays, else it shows as a block."""
     v = array.array("H", zlib.decompress(blob))
     if sys.byteorder == "big":
         v.byteswap()
     for k, x in enumerate(v):
         g, b = x >> 5 & 63, (x & 31) << 1
-        if b > g:
+        if b > g and x != KEY565:
             v[k] = x & 0xF800 | b << 5 | g >> 1
     if sys.byteorder == "big":
         v.byteswap()
@@ -491,6 +495,7 @@ def selftest():
     check("green: blue (10,20,200) became (10,200,20), orange (250,140,0) stayed", bytes(grows[0][:8]) == bytes((10, 200, 20, 255, 250, 140, 0, 255)))
     check("green: every row keeps its filter type", gt == [4, 1])
     check("green: RGB565 blue became green, red stayed", struct.unpack("<4H", zlib.decompress(rgb565_green(buf)))[:3] == (0x07C0, 0x07E0, 0xF800))
+    check("green: RGB565 colour key 0x03ff kept", struct.unpack("<H", zlib.decompress(rgb565_green(zlib.compress(struct.pack("<H", KEY565)))))[0] == KEY565)
     # replacements
     new_png = _png(5, 3, (1, 2, 3, 255))
     two = (PNG_SIG + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 0))

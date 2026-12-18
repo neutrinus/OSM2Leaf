@@ -37,3 +37,10 @@ The drawings are this project's own (GPL-3.0-or-later). The icon shapes are
 from Bootstrap Icons 1.13.2 (MIT, https://icons.getbootstrap.com). No factory
 image is in this folder: sizes and image numbers are the only things taken
 from the factory file.
+
+## Map icons and arrows
+
+The map POI icons and the car / lane arrows are not in the skin file. Turn
+them green with `tools/navi_icons.py CARD.img green --write` and
+`tools/rom_png.py CARD.img green --write` (EXP H154, how-to:
+`docs/hardware/custom-skin-and-boot-animation.md` section 3).

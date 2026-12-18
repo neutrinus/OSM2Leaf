@@ -10,12 +10,13 @@ What can be changed and what cannot:
 
 | Part | Where | Changeable |
 | --- | --- | --- |
-| Pictures: background, buttons, icons, arrows | `\SystemSD2\SkinChange\001\substance.skn` (TFAT volume at card offset `0x1C8400400`) | yes, `tools/skin_recolour.py` |
+| Menu pictures: background, buttons, icons | `\SystemSD2\SkinChange\001\substance.skn` (TFAT volume at card offset `0x1C8400400`) | yes, `tools/skin_recolour.py` |
 | Opening animation | raw slot at card offset `0x5c00000` (the FAT file `OPNG/.../OIXXEVNI.001` is a copy the unit does not read) | yes, `tools/opng.py card` |
 | Text colours and fonts | object tree of the skin, not pictures | not yet |
 | Key beeps | made by the audio microcontroller, no sample on the card | no |
 | Guidance voice | vendor archives, codec unknown | no |
-| Map symbols (chargers, POI) | map data | not by the skin |
+| Map POI icons (parking, food, EV plug ...) | raw RGB555 records in `Navi.exe` (CE image A) | colours, `tools/navi_icons.py` |
+| Car position arrow, lane arrows | PNG in CE image A | colours, `tools/rom_png.py` |
 
 Work on a **copy** of your card image (`dd` it off the card, see
 [`eu-card-on-us-unit.md`](eu-card-on-us-unit.md)), keep the factory parts as
@@ -100,7 +101,23 @@ lowest green bit (the format uses it as a flag); runs keep it.
 
 Back to factory: `python3 tools/opng.py card CARD.img --write factory-anim.001`.
 
-## 3. Check before the car
+## 3. Map icons and arrows (green theme)
+
+The POI icons on the map and the car / lane arrows are not in the skin: they
+sit in the firmware image A on the card (stored twice, each copy with a
+checksum). The two tools change their colours in place, write both copies
+and fix both checksums; nothing moves (EXP-2026-12-18-H154).
+
+```bash
+python3 tools/rom_png.py CARD.img green --write      # car arrow (2D and 3D view) red -> green, lane arrows white -> green
+python3 tools/navi_icons.py CARD.img green --write   # map POI glyphs grey -> green, blue icons -> green
+```
+
+Both are safe to run twice. Keep a copy of the card image from before: the
+only way back is that copy (or `dd` of the two image-A regions,
+`0x200000` and `0x2000000`, from it).
+
+## 4. Check before the car
 
 - Emulator: the skin loads with `AUI SKN: Load Time = … Skins = 36905` in the
   debug log; the animation shows before `Please wait...`.
