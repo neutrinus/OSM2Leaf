@@ -138,3 +138,25 @@ python3 tools/gid_voice.py render SIT00000.GID 632 1490 343 -o sample.wav
 python3 tools/imgpatch.py --image CARD --file SPEECH/IT/GID/SIT00000.GID \
     --from SIT00000.GID --allow-resize
 ```
+
+## Addendum 2026-12-18 (2): emulator test
+
+- Card: the Poland test card of EXP H155 (Polish UI in the Italian slot, BE TTS and
+  AGM under `SPEECH/IT`) plus the OSM safety cameras of EXP H157. `SIT00000.GID`
+  (9,866,316 B, SHA-256 `f21d96cd…3ee0`, 387 KB larger than the factory file) written
+  with `imgpatch.py --allow-resize`; the patched file verifies.
+- Run (leaf-hu-emulator with SSI audio, `-global clarion-hpbdma.pcm-dump`): language
+  Polski, GPS locked on the A4 west of Wrocław, destination by coordinates, Start,
+  drive east on the A4 at 80 km/h. Channel 12 recorded 13.2 s of speech; peaks reach
+  full scale (0.1 % of the samples clipped; the English run of H155 peaked at 25,770).
+- Whisper small (sherpa-onnx int8, `language=pl`) on 3 s windows heard: "… do celu",
+  "Jedź dalej obecną trasą", "Wszystkie testy zielone", "200 metrów … fotoradar,
+  uśmiech do kamery", "Za około 2 km kieruj się na …" (A4 read as "400"). The first
+  two seconds (a chime) come out as [MUZYKA].
+- The map at that moment shows the camera icon on the A4 ahead and the 110 km/h
+  sign, so the camera phrase belongs to a real OSM camera.
+- `ERR_PRC_NAVI 0x02/0x06 0x26` appears in this run (77 times) as in the English
+  run of H155 (100 times): not caused by the Polish file.
+- Result: the unit's speech player accepts the larger GID file and speaks the Polish
+  phrases joined in order. Not yet checked in the car; the slight clipping suggests
+  lowering the gain of the Polish clips a little.
