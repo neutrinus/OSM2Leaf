@@ -160,3 +160,20 @@ python3 tools/imgpatch.py --image CARD --file SPEECH/IT/GID/SIT00000.GID \
 - Result: the unit's speech player accepts the larger GID file and speaks the Polish
   phrases joined in order. Not yet checked in the car; the slight clipping suggests
   lowering the gain of the Polish clips a little.
+
+## Addendum 2026-12-18 (3): peak limiter
+
+Cause of the clipping: `build` matched the speech level of the English clips
+(median 7,842), but the Piper clips have a higher crest factor, so 487 of the
+559 Polish clips decoded to the ±32,767 clamp (English: median clip peak
+23,249, 0 clips at the clamp). Fix in `gid_voice.py build`: after level
+matching, a peak limiter (gain = minimum of cap/|x| over ±5 ms, smoothed)
+caps every clip at the median English peak (23,437).
+
+Rebuilt file: 9,866,316 B, SHA-256
+`20032f0d187ab2fd2750cdd9b00d284b1549e6d0cb70455598ce5980b36f551b`. Polish
+clips: median peak 24,150 (ADPCM overshoot), max 27,847, 0 at the clamp;
+median speech level 6,680 (−1.4 dB from English). Whisper small (pl) still
+reads "Za około 2 km.", "Teraz skręć w prawo.", "Bardzo niski poziom baterii.
+Grozi kernel panic. Wyszukaj najbliższą ładowarkę." Not re-run in the
+emulator; same size and phrase table as the file that ran there.

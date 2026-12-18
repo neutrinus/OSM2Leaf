@@ -219,6 +219,29 @@ def trim(pcm: list[int], lead: int = 900, tail: int = 1500) -> list[int]:
     return pcm[max(0, loud[0] - lead):loud[-1] + tail]
 
 
+def limit(pcm: list[float], cap: float, win: int = 110) -> list[int]:
+    """Peak limiter: gain = windowed minimum of cap/|x|, smoothed (5 ms at 22,050 Hz),
+    so loud syllables come down without lowering the whole clip."""
+    n = len(pcm)
+    need = [min(1.0, cap / abs(x)) if x else 1.0 for x in pcm]
+    lo = [1.0] * n
+    for i, v in enumerate(need):          # spread each dip over +-win samples
+        if v < 1.0:
+            for j in range(max(0, i - win), min(n, i + win + 1)):
+                if v < lo[j]:
+                    lo[j] = v
+    out = []
+    acc = sum(lo[:win]); cnt = win
+    for i in range(n):                    # moving average keeps the gain smooth
+        if i + win < n:
+            acc += lo[i + win]; cnt += 1
+        if i - win - 1 >= 0:
+            acc -= lo[i - win - 1]; cnt -= 1
+        gfac = min(acc / cnt, lo[i])
+        out.append(max(-32768, min(32767, int(pcm[i] * gfac))))
+    return out
+
+
 def level(pcm: list[int]) -> float:
     act = [x * x for x in pcm if abs(x) > 300]
     return (sum(act) / len(act)) ** 0.5 if act else 0.0
@@ -312,6 +335,10 @@ def cmd_build(g: Gid, tsv: str, wav_dir: str, out: str, rename: str | None, gain
     # loudness of the original speech clips, so the new voice plays at the same level
     ref = sorted(level(g.pcm(k)) for k in want if g.snd[k][0][1] == 2)
     target = ref[len(ref) // 2] if ref else 3000.0
+    # and no louder at the peaks than they are: TTS has a higher crest factor,
+    # level matching alone drove 487 clips into the +-32767 clamp (H156 run)
+    peaks = sorted(max(abs(x) for x in g.pcm(k)) for k in want if g.snd[k][0][1] == 2)
+    cap = peaks[len(peaks) // 2] if peaks else 23000
     clips = {}
     missing = []
     for k in want:
@@ -322,7 +349,7 @@ def cmd_build(g: Gid, tsv: str, wav_dir: str, out: str, rename: str | None, gain
         pcm = trim(read_wav(path))
         lv = level(pcm) or 1.0
         f = gain if gain else target / lv
-        pcm = [max(-32768, min(32767, int(x * f))) for x in pcm]
+        pcm = limit([x * f for x in pcm], cap)
         clips[k] = adpcm_encode(pcm)
     if missing:
         print(f"missing wav for {len(missing)} clips: {missing[:10]}", file=sys.stderr)
@@ -331,7 +358,7 @@ def cmd_build(g: Gid, tsv: str, wav_dir: str, out: str, rename: str | None, gain
     with open(out, "wb") as f:
         f.write(data)
     print(f"{len(clips)} clips replaced, {g.nsnd - len(clips)} kept, {len(g.data)} -> {len(data)} bytes, "
-          f"target level {target:.0f} -> {out}")
+          f"target level {target:.0f}, peak cap {cap} -> {out}")
     return 0
 
 
