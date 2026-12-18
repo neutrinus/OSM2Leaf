@@ -1,6 +1,6 @@
 # Leaf top view as the map car mark
 
-176 pictures that replace the car position arrow in CE ROM image A (EXP H156):
+176 pictures that replace the car position arrow in CE ROM image A (EXP H157):
 the 2D map mark (95 x 95, 64 headings x 2 shades, ROM pictures 317..444) and the
 3D view mark (95 x 56, 24 headings x 2 shades, ROM pictures 269..316). `NNN.png`
 replaces picture `NNN` of `tools/rom_png.py CARD list`.
