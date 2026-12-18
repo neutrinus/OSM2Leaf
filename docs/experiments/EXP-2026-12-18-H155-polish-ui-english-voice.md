@@ -118,3 +118,28 @@ Interpretation: the English (BE) archives renamed into the IT slot are
 loaded and spoken when the unit is set to the Italian slot. The exact
 sentence and the true SSI clock are not established (pacing only changes
 timing, not the samples). Car test still to do.
+
+## Addendum 2026-12-18 (2): service screens and country names
+
+Marek: "Komunikaty serwisowe na polski proszę też" and country names "po
+polsku".
+
+- Service/diagnostic screens: 130 more Italian frames translated (1,645 in
+  `pl-in-it-slot.tsv`), all within the Italian lengths. Boot not re-checked
+  on these screens (service menu not opened in the emulator).
+- Country names are not in the skin. A RAM dump of the Destination screen
+  (QMP `pmemsave`) shows `REGNO UNITO` alone; it comes from
+  `REFER001/ICODE001.DAT` (compressed pair), area-name frames per language
+  in volume-table slot 13: 5 DE, 4 FR, 2 EN, 7 IT, 10 NL, 6 ES, 8 PT and 20
+  (local names, e.g. POLSKA, DEUTSCHLAND). Each frame starts with the 33
+  country rows; regions and towns below POLAND are the same in every frame.
+- `tools/icode_names.py set --lang 7` rewrites only that top chain, keeping
+  its total length (Italian `STATO DELLA CITTÀ DEL VATICANO` frees the room
+  for `WIELKA BRYTANIA`); only bytes 0x27d7f01..0x27d81c0 of 111,378,432
+  change. Written with `imgpatch.py --allow-resize` (.cmp 33,342,389 ->
+  33,342,368 B, .ind same size).
+- Emulator (run ct1): Destination shows `WIELKA BRYTANIA`; the country list
+  is sorted by the new names (SZWAJCARIA, SZWECJA, WATYKAN, WEGRY, WIELKA
+  BRYTANIA, WLOCHY). Run ct2 with UTF-8 names: `WŁOCHY` drawn as `WÅ` plus a
+  wrong glyph, so the names are Latin-1; Polish letters other than Ó cannot
+  be written here.

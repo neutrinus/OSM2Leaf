@@ -763,37 +763,163 @@
 6	683	 wpisów.  Proszę czekać.
 6	685	Operacja niemożliwa podczas zapisywania.  Proszę czekać.
 6	687	Nie udało się przejść do trybu głośnomówiącego.  Sprawdź telefon.
+6	688	Pasek gradacji
+6	690	Kontrola/regulacja
+6	692	Kontrola/regulacja (szczegóły)
+6	693	Sygnały pojazdu
+6	694	Pasek widma kolorów
+6	696	Diagnostyka ekranu (szczegóły)
+6	697	Informacje o błędach (szczegóły)
+6	698	Informacje o błędach
+6	699	Informacje o błędach (szczegóły)
+6	700	Korekta przesunięcia kamery cofania
 6	701	Panel dotyk.
 7	459	Informacje o wersji (szcz.)
 7	461	Nawigacja
 7	462	Zest.gł., CARWINGS
 7	464	Informacje o wersji
+7	465	Korekta kąta skrętu
+7	467	Kontrola/regulacja (szczegóły)
+7	468	Diagnostyka ekranu
+7	470	Kalibracja prędkości
+7	472	Diagnostyka CAN auta
+7	474	Głośność zestawu gł.
+7	475	Menu diagnostyki systemu
+7	476	Diagnostyka AV
 7	478	Ustawienia zegara
+7	479	Przesył danych
+7	480	Diagnostyka AV (szczegóły)
+7	481	Diagn. CAN pojazdu (szczeg.)
+7	483	Autodiagnoza
+7	485	Diagnostyka ekranu
+7	489	Nawigacja (szczegóły)
+7	491	Diagnostyka ekranu (szczegóły)
+7	492	Diagnostyka CAN auta
+7	496	Diagnostyka AV
 7	498	Informacje o wersji
+7	501	Kontrola/regulacja
 7	503	Zest.gł., CARWINGS
+7	505	Głośność zestawu gł.
+7	508	Kolejne info o błędach
+7	509	Usuń rejestr połączeń jednostki
+7	510	Ekran błędnej pozycji
+7	511	Ekran błędnej pozycji (szczegóły)
+7	513	Usuń rejestr
+7	514	Przywróć domyślne
+7	516	Korekta kąta skrętu
+7	518	Kalibracja prędkości
 7	520	Panel dotyk.
+7	521	Pasek widma kolorów
+7	523	Pasek gradacji
+7	526	Informacje o czujnikach
+7	528	Sygnał
+7	529	Antena GPS
 7	531	Wys.
 7	534	Niska
 7	535	Ustaw.
+7	536	Zeruj
 7	540	Serwis
+7	542	Serwis zdalny, suma przebiegu
+7	544	Dźwięk podstawowy
+7	545	Wyjście dźwięku podst. (szcz.)
+7	547	Test głosu nawigacji
+7	551	Wyśl.
+7	552	Informacje o wersji (szcz.)
+7	566	Sygnały pojazdu
+7	567	Biały ekran
 7	569	Nawigacja
+7	574	Diagn. CAN pojazdu (szczeg.)
+7	575	Diagnostyka AV (szczegóły)
 7	576	Głos. instr. bezp. jazdy
 7	579	Ustawienia zegara
+7	581	Kalibracja panelu dot.
+7	582	Test reakcji panelu dotyk.
 7	584	Inicjalizacja danych użytk.
+7	586	Przesył danych
 7	587	Rok
 7	591	Go.
+7	594	Połączenie z centrum kontroli jakości
+7	595	Inicjalizacja danych użytk. (szcz.)
+7	597	Zest.gł., CARWINGS (szcz.)
+7	598	Skręt w
+7	600	Ustaw P/L lub góra/dół dla
 7	602	Prędkość pojazdu
+7	604	Św.
+7	606	Ham. ręczny
 7	608	Wsteczny
+7	609	przełącznik zasilania
+7	610	Radio satel. XM:
+7	616	Monitoring
+7	618	Błąd połącz. VCAN uCOM
 7	620	Wersja mapy:
+7	621	Jedn. przełączników (główna):
+7	623	Oprogr. przełączników:
+7	625	Oprogr. ekranu przedniego
+7	627	Oprogramowanie panelu radia:
+7	629	Silnik rozpoznawania mowy:
+7	630	Silnik syntezy mowy:
+7	632	Wersja modułu Bluetooth (oprogr.):
+7	633	Kalib. prędk.
+7	634	W lewo
+7	635	W prawo
 7	636	Sterownik CAN
+7	637	Komunikacja AV
+7	639	Błąd połączenia przełączników
+7	642	Błąd połączenia wyświetlacza
+7	644	Błąd połączenia anteny GPS
+7	649	Błąd połączenia modułu Bluetooth
+7	650	Błąd połącz. TCU
+7	652	Błąd komunikacji GPS
 7	653	Błąd wewn. jedn. sterującej
+7	656	Aplikacja (NK2):
+7	658	CAN uCOM oprogr.:
+7	660	BOLERO oprogr.:
+7	662	Rozpozn. mowy, wersja gramatyki:
+7	663	Synteza mowy, wersja danych:
+7	664	Wersja danych rej:
+7	666	DTV oprogr.:
+7	667	TCU oprogr.:
+7	668	SIŁA SYGNAŁU
+7	670	Błąd połączenia AVM
+7	672	Błąd połączenia sonaru AVM
+7	678	Błąd komunikacji IC2 ekranu przód
 7	679	Błąd FLASH ROM wyświetlacza
+7	680	Zwarcie ant. GPS
+7	681	Błąd zasilania USB
 8	450	Trasa
+8	467	Błąd komunikacji kontrolera USB
 8	468	Dotknij ekranu.
+8	469	Błąd połączenia kamery cofania
 8	471	Stan
+8	472	Licz.
+8	477	Błąd połączenia audio
+8	479	Błąd połączenia transmisji cyfrowej.
+8	480	IT master (CAN pojazdu)
+8	481	IT master (AV)
+8	483	MENU z każdym "+".⏎MAP anuluje.
+8	484	MENU kończy
+8	487	W lewo
+8	488	W prawo
+8	489	Poprawne.
+8	494	Błąd pierwszej komunikacji przełącz.
+8	495	Błąd pierwszej komunikacji wzmacn.
+8	497	Numer kodu:
+8	499	Kalibracja czujnika kąta skrętu
+8	503	Poprzedni⏎
+8	504	Jeśli gradacja jest zła, zajrzyj do instrukcji.
+8	505	Autodiagnoza nie wykryła błędów.⏎⏎Szczegóły diagnostyczne: funkcja Kontrola/regulacja lub instrukcja serwisowa.
+8	506	Połączenie prawidłowe.⏎⏎Szczegóły diagnostyczne: funkcja Kontrola/regulacja lub instrukcja serwisowa.
+8	507	Autodiagnoza wykryła błąd.⏎⏎Szczegóły diagnostyczne: funkcja Kontrola/regulacja lub instrukcja serwisowa.
+8	509	Błędy połączeń są pokazane poniżej.  Szczegóły diagnostyczne: funkcja Kontrola/regulacja lub instrukcja serwisowa.⏎⏎IT master
+8	510	Usunąć rejestr błędów?
+8	511	Zresetować rejestr diagn. CAN?
+8	512	Zresetować rejestr diagnostyki AV?
 8	515	Zresetować?
+8	517	Usunąć rejestr połączeń?
 8	519	Trwa inicjalizacja
 8	520	⏎System uruchomi się ponownie po inicjalizacji.  Proszę czekać.  Nie zmieniaj położenia włącznika zasilania.
+8	522	Autodiagnoza w toku
+8	525	Pobieranie informacji o wersji
 8	528	Usuwanie danych Flash.  Kontynuować?
 8	529	Ustawienia, dane itp. w pamięci FLASH⏎Usunąć wszystko?⏎- Rejestry⏎- Książka telefoniczna itp.
 8	530	Aktualiz.
@@ -803,7 +929,11 @@
 8	539	Nie można ukończyć inicjalizacji.  Można zainicjować tylko starszą wersję.
 8	541	Inicjalizacja zakończona.  Wyjmij kartę SD (gniazdo A).
 8	543	Nie można ukończyć inicjalizacji.  Sprawdź kartę SD (gniazdo A).
+8	545	<<Test systemu>>
+8	546	Podłączono narzędzie diagnostyczne CONSULT: konfiguracja niemożliwa.
+8	547	Ta funkcja jest niedostępna, gdy podłączone jest narzędzie diagnostyczne CONSULT.
 8	549	Anulowano.
+8	553	Kalibracja ustawiona.
 8	557	Informacje
 8	559	GPS
 8	561	Wersja nawigacji

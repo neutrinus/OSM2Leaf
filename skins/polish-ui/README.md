@@ -15,5 +15,8 @@ python3 tools/aui_translate.py apply substance.skn skins/polish-ui/pl-in-it-slot
 python3 tools/aui_translate.py show substance.skn 8 560 20   # look at frames
 ```
 
-Left as they were: diagnostics screens, texts shared with Spanish or Dutch,
-country names that come from the map data.
+Country names: `countries-pl.tsv` with `tools/icode_names.py` (Italian frame of
+REFER001/ICODE001.DAT, Latin-1, so WLOCHY not WŁOCHY).
+
+Left as they were: texts shared with Spanish or Dutch,
+and the TMC traffic event texts.
