@@ -108,6 +108,16 @@ unit generation is involved. They are leads, not proof of our firmware facts.
 | <https://www.goingelectric.de/forum/viewtopic.php?lang=en&t=52823> | German goingelectric forum, "Android Auto in old Leaf" | HYPOTHESIS | Opened via search snippet. For a 2014 ZE0 the consensus is no native AA; suggestions are phone-only AA via Bluetooth/aux or an external display. "Nobody has achieved anything significant" with the second SD slot. |
 | <https://mynissanleaf.com/threads/does-my-leaf-support-android-auto.39276/> | My Nissan Leaf thread, 2015 QY-7210 | HYPOTHESIS | Opened via search snippet. Replies: no AA in 2015; support arrived in gen 2 (2019 wired CarPlay/AA); owners use external display units. |
 
+## Linux / Rust toolchain on SuperH (H152, checked 2026-12-18)
+
+| Source | What | Status | Notes |
+| --- | --- | --- | --- |
+| <https://lists.llvm.org/pipermail/llvm-bugs/2021-October/095812.html> | LLVM bug 52220, "SuperH Architecture support" | OBSERVED | Search result and page title: a request for a SuperH backend; no upstream backend found. C-10484. |
+| <https://packages.debian.org/unstable/gccrs-14-sh4-linux-gnu> | Debian ports package `gccrs-14-sh4-linux-gnu` | OBSERVED | Description: "very early stage and not usable yet for compiling real Rust programs". C-10484. |
+| <https://inbox.sourceware.org/gcc-rust/4927f8d2-2259-b4c8-fb2d-722aa59727e1@physik.fu-berlin.de/T/> | gccrs test run on Debian sh4 (2021, SH7785LCR) | OBSERVED | Testsuite passes; says nothing about real programs. |
+| <https://lkml.iu.edu/hypermail/linux/kernel/2302.0/03057.html> | LKML "remove arch/sh" (2023) | OBSERVED | Removal proposal; arch kept with a new co-maintainer. |
+| <https://lkml.iu.edu/2605.0/05823.html> | LKML, SuperH maintainer moved to CREDITS (2026-05) | OBSERVED | Maintainer list still being pruned; merge status not checked. |
+
 ## Pending research
 
 The following are being collected and will be added with notes. They are leads,

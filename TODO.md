@@ -984,6 +984,16 @@
   - Result: EXP-2026-12-08-H151-remove-ze0-qemu: the fork lacked only the start from a flash image without boot loaders (added there, pull request 1); emulator removed here, 38 tasks cancelled.
   - Claims: C-10470–C-10479
 
+- [x] **H152 — Assess rewriting the unit software for Linux / Rust: risks, variants, gates**
+  - Status: done · Owner: claude/project-thread-h1lqd1 · Critical: no · Pair: solo
+  - Depends: — (owner request 2026-12-18)
+  - Goal: the owner asked whether, holding the whole CE kernel and every binary, the unit software can be rewritten for Linux with own Rust equivalents to be faster and safer, and asked for a deep risk analysis.
+  - Scope: desk study only; no change to the unit, no vendor data opened; one summary page, one EXP, claim rows; the full report goes to the owner in Polish.
+  - Done when: `docs/research/linux-rewrite-risks.md` has a verdict, the interface table, a risk summary, variants and gates; `python3 tools/gate.py` has no FAIL.
+  - Stop: one session; do not start any rewrite or port.
+  - Claims: C-10480–C-10489
+  - Result: EXP-2026-12-18-H152-rewrite-linux-risks (C-10480–C-10486): full rewrite not recommended (no Rust target, no BSP, brick/12 V/CAN risks, 70–165 person-months); companion computer (W5) recommended, Linux on SH-4 only card-booted and gated; follow-ups M1.46 (spec) and a spare unit.
+
 - [ ] **H149 — `tools/ze0-viewer` pins an upstream osm2clarion commit that no longer exists**
   - Status: open · Owner: — · Critical: no · Pair: solo
   - Depends: — (found by H148)
