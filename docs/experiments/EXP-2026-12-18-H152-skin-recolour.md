@@ -200,3 +200,28 @@ three-slice family. Not tested in a car.
   of the 614 PNG in ROM A (lane arrows, car arrow, 3D landmarks): they stay.
 - skins/green-grid now holds 398 images and the boot animation
   (boot/OIXXEVNI.001 + 35 frames, EXP H153).
+
+### Addendum 4 (2026-12-18): Zero Emission menu and Energy Information
+
+- Marek sent car photos of the Status (Bluetooth audio), Energy Information
+  and volume bar screens and asked how they look in the green skin.
+- Emulator (ZE key, then Energy Information): the ZE MENU icons are images
+  0677–0686 (148 x 65; 0681 disabled grey, 0682 with a status dot, 0686
+  eco gauge) and stayed factory 3D red/orange. The three power gauges
+  0718 (Climate Control, 140 x 82), 0720 (Motor with regeneration,
+  168 x 184) and 0722 (Other, 113 x 66) are opaque and carry the factory
+  tile mosaic, which showed as dark rectangles on the grid.
+- Redrawn: ZE icons from Bootstrap Icons with a small badge (clock, pin,
+  arrows, gear); gauges as transparent PNG drawn from measured geometry
+  (ellipses, vertical scale about 1.15; tick dots at 0/45/90/135/180 deg,
+  regeneration ticks at 22.5/45/67.5 deg below the axis), green to yellow
+  band, regeneration in cyan. The program draws the numbers and kW rings
+  (0719/0721/0723) over them; in the emulator the labels sit on the ticks.
+- Status panel (Climate Control OFF, range bar) already uses the green
+  pop-up frame. The Bluetooth audio status and the VOL bar need the audio
+  microcontroller, which the emulator lacks; no image of the VOL bar (note
+  icon, orange level squares) was found among the 3,120 skin images.
+- Known: on screens with a bottom button row the buttons cover the
+  READY prompt of the background; selected tabs keep the orange text
+  colour (text colours are not changed by decision).
+- skins/green-grid now holds 411 images.

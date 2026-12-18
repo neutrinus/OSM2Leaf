@@ -1,11 +1,11 @@
 # Green grid skin (ZE0 player skin, slot 001)
 
-398 replacement images for `\SystemSD2\SkinChange\001\substance.skn` of the
+411 replacement images for `\SystemSD2\SkinChange\001\substance.skn` of the
 EU 2011 card (factory file SHA-256 `69e101c6…8621`): the 800 x 480 background
 (a green perspective grid with a `READY.` prompt and a small
 `PASSENGER SEAT EJECTOR: ARMED` caption), cut-corner buttons for the
 MENU screen and the list screens, single-colour MENU icons, scroll buttons,
-the BACK button, the title line, the pop-up message boxes, the map ZOOM buttons and the charging-station list icons. A file
+the BACK button, the title line, the pop-up message boxes, the map ZOOM buttons, the charging-station list icons, the Zero Emission MENU icons and the Energy Information gauges. A file
 `NNNN.png` replaces image number `NNNN` (`skin_recolour.py --list`).
 
 ```bash
