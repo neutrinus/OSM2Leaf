@@ -55,6 +55,9 @@ def put(data, slots):
             raise ValueError("icon %d: not a PNG" % i)
         if len(blob) > room:
             raise ValueError("icon %d: badge %d bytes > room %d" % (i, len(blob), room))
+        room = min(room, len(data) - off)      # the last factory entry runs past the file end
+        if len(blob) > room:
+            raise ValueError("icon %d: badge %d bytes > room %d" % (i, len(blob), room))
         out[off:off + room] = blob + bytes(room - len(blob))
     return bytes(out)
 
@@ -77,7 +80,8 @@ def selftest():
         struct.pack_into(">II", data, TABLE_OFF + 8 * i, pos // UNIT, len(ic) // UNIT)
         data += ic
         pos += len(ic)
-    data = bytes(data)
+    data = bytes(data[:-4])                    # last table entry runs 4 bytes past the end
+    assert len(put(data, {2: _png(32, 32)})) == len(data)
     assert [png_size(data[o:o + 8 + 25]) for o, _r in table(data)] == [(32, 32, 2)] * 3
     small = _png(32, 32, (200, 0, 0))
     new = put(data, {1: small})
