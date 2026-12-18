@@ -189,9 +189,14 @@ three-slice family. Not tested in a car.
   green edge of the buttons; seen in the emulator on the Phone screen.
 - The volume -/+ buttons already took the cut-corner three-slice
   (3066–3080) and needed no change.
-- The map buttons (TMC, Map Menu, ZOOM IN/OUT, the scale box) are in none of
-  the 3,120 skin images (no template or colour match): the navigation
-  program draws them from its own resources, so this skin does not change
-  them.
-- skins/green-grid now holds 390 images and the boot animation
+- Correction: ZOOM IN / ZOOM OUT and the compass/scale panel ARE skin
+  images: 3098–3103 (64 x 48: dark normal/pressed, grey disabled pair,
+  light normal/pressed) and 3104–3105 (64 x 89 panel). They are neutral
+  grey, so `--perm green` leaves them as they are and the masked template
+  match missed them (the unit stretches them). Found by colour (222,222,222).
+  Redrawn with cut corners; the light pair keeps a light fill because the
+  ZOOM text is black. Seen on the map in the emulator.
+- Map Menu and the TMC bar are in none of the 3,120 skin images and in none
+  of the 614 PNG in ROM A (lane arrows, car arrow, 3D landmarks): they stay.
+- skins/green-grid now holds 398 images and the boot animation
   (boot/OIXXEVNI.001 + 35 frames, EXP H153).
