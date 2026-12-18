@@ -316,3 +316,14 @@ same FDL font as the map text (`RASTERIZER_DLL.dll` `0x03431020`). Layout,
 selection path and the Polish verdict are in
 [`../firmware/ui-strings.md`](../firmware/ui-strings.md); claims C-8090–C-8099,
 evidence EXP-2026-11-23-M1.49-ui-strings. Reader: `python3 tools/aui_strings.py`.
+
+## UI string chunks (EXP H155)
+
+The menu texts of the EU 2011-2012 skin are 16 chunks from file offset
+0x754b4 to 0x1211b4: header `u32 size, u32 0x802, u32 0, u32 2, u16 id,
+u16 7, u32 8`, then frames `[u32 byte_length][UTF-16LE][pad to 4]` (25,031
+frames). Each chunk carries seven language blocks, PT ES IT NL DE FR EN, with
+unequal frame counts. A frame's byte length must not change: longer texts
+(also into the pad, or with the chunk size kept) break the UI.
+`tools/aui_translate.py` writes texts within that limit; the Polish set in
+the Italian slot is `skins/polish-ui/`.
