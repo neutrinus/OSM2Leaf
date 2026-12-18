@@ -180,3 +180,18 @@ three-slice family. Not tested in a car.
   orange country name and selected row stay orange; text colours unchanged.
 - Left factory-shaped (recoloured only): the volume `-`/`+` frames, the
   phone message box frame, the TMC and zoom buttons on the map.
+
+### Addendum 3 (2026-12-18): pop-up boxes, boot animation in the folder
+
+- The pop-up message box ("Please pair a mobile phone…") is one whole PNG
+  per size, images 602–610 except 606 (624 x 314, 624 x 272, 624 x 180,
+  624 x 108, 649 x 81), not a nine-slice. Redrawn with the cut corners and
+  green edge of the buttons; seen in the emulator on the Phone screen.
+- The volume -/+ buttons already took the cut-corner three-slice
+  (3066–3080) and needed no change.
+- The map buttons (TMC, Map Menu, ZOOM IN/OUT, the scale box) are in none of
+  the 3,120 skin images (no template or colour match): the navigation
+  program draws them from its own resources, so this skin does not change
+  them.
+- skins/green-grid now holds 390 images and the boot animation
+  (boot/OIXXEVNI.001 + 35 frames, EXP H153).
