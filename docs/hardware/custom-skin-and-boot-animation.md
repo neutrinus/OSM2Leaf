@@ -71,6 +71,16 @@ python3 tools/skin_recolour.py CARD.img --from-skn factory.skn --perm rgb --writ
 The animation is 35 pictures of 800 x 480 shown for 400 ms, 33 x 70 ms and
 2,290 ms (5 s in all).
 
+Ready-made: the green grid skin comes with a boot log animation,
+`skins/green-grid/boot/OIXXEVNI.001` (frames in `skins/green-grid/boot/frames/`):
+
+```bash
+python3 tools/opng.py card CARD.img --save factory-anim.001      # keep the factory animation
+python3 tools/opng.py card CARD.img --write skins/green-grid/boot/OIXXEVNI.001
+```
+
+Own pictures:
+
 ```bash
 python3 tools/opng.py card CARD.img --save factory-anim.001      # keep the factory animation
 python3 tools/opng.py frames factory-anim.001 -o frames/          # f00.png .. f34.png, to look at or edit

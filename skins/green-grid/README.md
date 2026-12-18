@@ -15,8 +15,23 @@ python3 tools/skin_recolour.py CARD.img --from-skn factory.skn --perm green --re
 
 `--perm green` turns the remaining blue factory images green and keeps
 orange (selected rows, the country name) orange. Text colours are
-not images and stay as they are. Tested in the emulator only (EXP H152). The boot animation is separate:
-`tools/opng.py` (EXP H153).
+not images and stay as they are. Tested in the emulator only (EXP H152).
+
+## Boot animation
+
+`boot/OIXXEVNI.001` is a 35-frame systemd-style boot log (cyberpunk service
+names, the car's plate D0 GAJU at the top, a 30 kWh battery line, the armed
+seat ejector); `boot/frames/f00.png` .. `f34.png` are its frames
+(400 ms, 33 x 70 ms, 2290 ms). It played in the emulator (EXP H153).
+
+```bash
+python3 tools/opng.py card CARD.img --save factory-anim.001                    # keep the factory animation
+python3 tools/opng.py card CARD.img --write skins/green-grid/boot/OIXXEVNI.001
+```
+
+To change a frame, edit the PNG and rebuild:
+`python3 tools/opng.py build --like factory-anim.001 --frames skins/green-grid/boot/frames -o mine.001`
+(the result is byte-identical to `boot/OIXXEVNI.001` when no frame changed).
 
 The drawings are this project's own (GPL-3.0-or-later). The icon shapes are
 from Bootstrap Icons 1.13.2 (MIT, https://icons.getbootstrap.com). No factory
