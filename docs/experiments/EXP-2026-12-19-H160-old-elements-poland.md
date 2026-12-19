@@ -55,3 +55,18 @@ trace the file reads of the city keyboard).
 Redzikowo (name too long for its field and frame slack), the new municipalities Grabówka
 and Szczawa, the city county Wałbrzych, abolished Ostrowice: these need new rows, which
 the in-place renamer cannot add.
+
+## Addendum (2026-12-19, 11:20): where the city keyboard reads names
+
+- Emulator run with `-trace sdcard_read_block`, reads mapped to files through the FAT
+  chains: opening the City keyboard and typing STARG reads only `POINT021.DAT.cmp`
+  (1,163 blocks); ICODE001 is read when the country is picked, ICADM021 not at all.
+- POINT021 keeps the card's settlements (category 31) and the ADM frame (area names; keys
+  = each name whole and by every later word, rows flagged 0x4000 for a later word, keys cut
+  to the shortest that stay apart). Rebuilding keys and rows from the names gives the
+  factory frame back byte for byte, so `build_point.py` now renames settlements and ADM
+  names by `[addr] renames` and rebuilds the index (fork 59f991a).
+- Emulator after the new POINT021 (plus `drstr_refresh` of its plain size): STARG lists
+  STARGARD (powiat stargardzki), STARGARD (GMINA), STARGARD GUBINSKI. PASSED.
+- The ADM frame has no fixed name fields, so a longer name (Redzikowo) would fit there; the
+  area tree (ICODE) still cannot take it.
