@@ -118,4 +118,11 @@ and to be able to build such structures for countries with more units.
   PODLASKIE), ZASCIANKI (GRABOWKA, POWIAT BIALOSTOCKI), SZCZAWA (POWIAT LIMANOWSKI),
   WALBRZYCH (WOJ. DOLNOSLASKIE), OSTROWICE (DRAWSKO POMORSKIE, POWIAT DRAWSKI),
   REDZIKOWO (POWIAT SLUPSKI) and SLUPSK (WOJ. POMORSKIE). PASSED.
-- Open: ADDRE021 rebuilt on the new tree and a street search in a moved village.
+- ADDRE021 rebuilt on the new tree (`--icode`; the addr step peaked near 14 GB and needed a
+  4 GB swap file in the 16 GB sandbox): 36,566,528 bytes. Streets of moved villages carry
+  the new ladders (ZASCIANKI 20/9/3/15/1 under gmina Grabowka, SZCZAWA 20/5/8/12/0, BORNE
+  20/15/3/1/13 under Drawsko Pomorskie). Emulator: city ZASCIANKI (GRABOWKA, POWIAT
+  BIALOSTOCKI), street AKAC lists AKACJOWA and AKWAMARYNOWA (ZASCIANKI, GRABOWKA); the
+  destination preview shows Akacjowa by road 65. PASSED.
+- Leftover: one street record (1 address) named SZCZAWA still sits on the old village row
+  under Kamienica (20/5/8/2/1); not chased.
