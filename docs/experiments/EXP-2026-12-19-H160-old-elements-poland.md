@@ -126,3 +126,46 @@ and to be able to build such structures for countries with more units.
   destination preview shows Akacjowa by road 65. PASSED.
 - Leftover: one street record (1 address) named SZCZAWA still sits on the old village row
   under Kamienica (20/5/8/2/1); not chased.
+
+## Addendum 2026-12-19 19:30: whole area tree of Poland written anew from OSM
+
+Question (owner, 17:06): rather than patch the card's tree unit by unit, build all of it
+again? Then (17:44): hamlets too, since the old card had them; and make the generator fast.
+
+- Comparison first. Gminas: the 2011 card and OSM `teryt:terc` boundaries share 2,457 of
+  2,479; the 22 others are the known renames and moves plus gmina ZIELONA GORA, merged into
+  the city in 2015. Settlements: the card has 25,981 rows (19,401 names); 24,758 match an
+  OSM city/town/village of that gmina, 535 only a hamlet, 687 nothing.
+- List order on the card: every one of the 2,875 lists under Poland is sorted by name with a
+  hyphen read as a space (`key = (s.replace('-', ' '), s)`), 0 exceptions.
+- Deepest-level row-count terminator: 2,406 of the 2,479 settlement lists carry it; the 73
+  without are all one settlement named like its gmina, with no rule found. New lists get it;
+  a list that stands for a card list keeps the card's choice.
+- ADM frame of POINT021 (what the city keyboard lists): one record per gmina and per
+  settlement except a settlement named like its gmina (2,287 cases); 49 extra records in
+  other languages (VARSOVIE, CRACOVIA). Records are in `search_key` order (0 exceptions).
+- Settlement records (category 31) carry a full ladder: (20, woj, county, gmina, settlement).
+- Other language frames: the German frame names some city gminas in German (BRESLAU,
+  STETTIN); the local frame (language 20) has today's Polish names. The fork's settle.py
+  reads frame 0, which is the German one (pre-existing; it copes through its merged-unit path).
+- Tools (fork osm2clarion `map-icons` 5af17c4): `tools/addr/tree_osm.py` (units by code,
+  places assigned by gmina boundary, 2.5 min on the Poland extract), `icode_rebuild.py`
+  (writes the tree into every area frame, about 25 s; byte for byte on the card's own tree;
+  every old ladder mapped to a new row in moves.json: by name, then within the grandparent,
+  shared children, first word, else the nearest new place by coordinates from the card's
+  own settlement records), build step `icode` with `[addr.tree]` in the profile.
+- Result for Poland: 16 voivodeships, 380 counties, 2,479 gminas, 103,803 places (city,
+  town, village, hamlet; same-name places within 3 km merged). Of the card's 25,981
+  settlement rows 25,483 found again by name, 498 sent to the nearest place.
+  ICODE001 115 MB, POINT021 63.5 MB plain (103,801 settlements; 2 have no road nearby), ADDRE021 37.3 MB, INTER021 19.3 MB.
+- Speed: the POINT build spent 90% of its time re-parsing the same parcel for every nearest
+  road query (1 million queries). Caching each parcel's segments and measuring with numpy
+  gives the same answer on 20,000 random queries and an identical POINT021; 2.4 min instead
+  of about 12. The tree reader reads row heads directly (2x faster).
+- Emulator (leaf-hu-emulator, Marek's flash, test card with all files): Navi starts once,
+  voice ready. City keyboard MILON lists MILONOW (OLAWA (GMINA), POWIAT OLAWSKI), a place
+  the 2011 card did not have; its City Centre opens the destination preview on Milonow.
+  WROCLAW (WOJ. DOLNOSLASKIE) leads the WROCLAW list; street DZIALOSZYNSKA (WROCLAW) shows
+  on the map. PASSED.
+- Not checked: every one of the 498 remapped rows; a place in OSM with no addresses has a
+  City Centre only.
