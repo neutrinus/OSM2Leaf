@@ -166,3 +166,28 @@ python3 tools/bicon_badges.py write BICON001.DAT t9.DAT 14=generic_rest.png@0x38
 
 Next: osm2clarion step that writes facility icon points for Poland (OSM amenity + brand to
 code), and a BICON built from the badge list with matching codes.
+
+## Addendum 2026-12-19 (3): free codes, and icons for a whole voivodeship from OSM
+
+Run bc10 (BICON: slot 14 generic @0x384, 15-17 MAX/McD/BK @0x3c0-0x3c2, 18 generic @0x3c3,
+22 frog @0xdaf, 23 DINO @0xdb0; points 0x384, 0x3c0-0x3c2, 0x385, 0xdac, 0xdaf, 0xdb0):
+
+- FACT: codes outside the card's sub-lists (0x3c0-0x3c2, 0xdaf, 0xdb0) draw their badges,
+  so chain badges need not take a cuisine or hotel-chain code. 0x385, now without an entry,
+  draws the generic knife and fork.
+
+Run bc11: osm2clarion fork branch `map-icons` (`tools/map_icons.py`, area step `icons`,
+`[build] map_icons`, `[icons] chains`) on `dolnoslaskie.osm.pbf`: 6,788 icons (3,273
+restaurants, 2,028 hotels, 90 hospitals, 107 rest areas, 877 Żabka @0xdaf, 339 Dino @0xdb0,
+MAX/McD/BK), 10,047 points written at levels 1 and 2 of `B48R058R.DAT` (tile grows 91,904 B),
+same BICON as bc10:
+
+```bash
+map_icons.py extract dolnoslaskie.osm.pbf dl.json --chains chains.json
+map_icons.py write dl.json in/ out/
+```
+
+- FACT: the unit draws them in Wrocław at 1/16 and 1/8 mi (restaurants, frogs, DINO).
+- Seen: London (factory card) is as dense; at 1/8 mi icons overlap, as on the factory map.
+
+Screens: project files `osm2leaf/odznaki-2026-12-19/` (bc9, bc10, bc11).
