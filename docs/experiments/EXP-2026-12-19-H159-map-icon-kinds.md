@@ -52,3 +52,21 @@ Where is that decided, and can petrol stations, shops and parcel lockers be draw
   icon drawing as far as read); the car.
 
 Screens: project files `osm2leaf/odznaki-2026-12-19/bc12-*.png`.
+
+## Addendum 2026-12-19: the Poland badge set, and an RGBA badge
+
+Run bc13: BICON from `skins/green-grid/chain-badges/bicon-pl.txt` (fuel and shop chains on
+the factory fuel codes 0x193-0x1d9, Max/McD/BK on 0x3c0-0x3c2, generic restaurant moved to
+slot 14) with slot 15 (MAX) replaced by an RGBA PNG (real alpha, anti-aliased corners, 972 B);
+`landmark_kinds.py` patch; osm2clarion fork `map-icons` with `[icons] fuel` and the Poland
+chains on `dolnoslaskie.osm.pbf`: 7,803 icons (325 generic fuel, BP 37, Shell 45, Orlen 166,
+Lidl 80, Biedronka 328, Żabka 884, Dino 340, Kaufland 25, IKEA 1, McD 53, BK 8, Max 2, plus
+the H158 kinds), 11,979 points on `B48R058R.DAT`.
+
+- FACT: Wrocław at 1/8 mi shows OSM restaurants, frogs, ladybirds, DINO, LIDL, McD, fuel
+  pumps; Landmark Icons Restaurant and Hotel on, no switch for the fuel range.
+- FACT: the RGBA badge draws, but the emulator ignores its alpha: pixels with alpha 0 are
+  drawn black, near-transparent ones white (as it ignores the tRNS key, H158). Whether the
+  unit blends alpha is not known; the factory icons use tRNS, so the set keeps tRNS.
+
+Screens: project files `osm2leaf/odznaki-2026-12-19/bc13-*.png`.
