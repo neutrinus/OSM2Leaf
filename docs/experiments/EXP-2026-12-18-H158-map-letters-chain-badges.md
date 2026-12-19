@@ -156,8 +156,10 @@ python3 tools/bicon_badges.py write BICON001.DAT t9.DAT 14=generic_rest.png@0x38
 
 - FACT: our badges show on the map at 1/16 mi and 1/32 mi, as restaurants (new codes) and
   as hotels (chain slots). RGB with tRNS and 8-bit palette PNGs both draw.
-- Seen: a few magenta pixels at badge corners: anti-aliased corner pixels near the tRNS key
-  (255,0,255) are drawn. Fix in `src/make.py` (hard corners or palette transparency).
+- Seen: the corner pixels of every badge are drawn magenta: the tRNS key (255,0,255) is not
+  keyed. The factory chain icons use the same key and show the same magenta corners in bc2
+  (Best Western, balladins), so this is the emulator's blit, not our PNGs (the emulator also
+  draws the RGB555 key of the map POI icons, H154). Unchecked on the unit.
 - Fuel and shop codes are still never drawn on the map (bc2), so fuel stations, shops and
   parcel lockers need a code under a kind the map draws (restaurant, hotel, service area,
   charging, hospital).
