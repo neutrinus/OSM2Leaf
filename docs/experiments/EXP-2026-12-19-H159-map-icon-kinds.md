@@ -70,3 +70,25 @@ the H158 kinds), 11,979 points on `B48R058R.DAT`.
   unit blends alpha is not known; the factory icons use tRNS, so the set keeps tRNS.
 
 Screens: project files `osm2leaf/odznaki-2026-12-19/bc13-*.png`.
+
+## Addendum 2026-12-19 (2): fewer icons
+
+The owner found the bc13 map unreadable ("too many restaurants") and asked to keep
+restaurants out of the default view; search must still find them.
+
+- FACT: the knife-and-fork icons left in bc14 (after dropping OSM's ordinary restaurants)
+  were the 2011 card's own icons: the factory `B48R058R.DAT` carries restaurant (0x38b-0x39c),
+  petrol station (0x1cb, 0x19e ...) and hotel icons in Poland, and the fuel-range patch made
+  its 2011 petrol stations visible too.
+- Fork `map-icons`: `[icons] plain` chooses the generic kinds (Poland: hotel and motel,
+  hospital, rest area, fuel; no ordinary restaurants, cafes or guest houses), and the write
+  step drops the card's own icons inside the background step's boundary (`bg.pickle`),
+  keeping camera entries: 15,686 card icons dropped on the Lower Silesia tile; 3,234 OSM
+  icons, 6,252 points written.
+- bc15: Wrocław at 1/8 mi is readable: chains, fuel, hotels, no plain restaurants.
+- The owner's unit has Landmark Icons > Restaurant and Hotel OFF (the emulator runs on his
+  flash read-only and every run starts with both off), so restaurants are out of the
+  default view anyway. POI search reads the POINT files (osm2clarion `point` step), not
+  these icons: every OSM restaurant stays searchable.
+
+Screen: `osm2leaf/odznaki-2026-12-19/bc15-wroclaw-bez-knajp-1-8mi.png`.
