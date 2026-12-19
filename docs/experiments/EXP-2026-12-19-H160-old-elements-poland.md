@@ -70,3 +70,17 @@ the in-place renamer cannot add.
   STARGARD (powiat stargardzki), STARGARD (GMINA), STARGARD GUBINSKI. PASSED.
 - The ADM frame has no fixed name fields, so a longer name (Redzikowo) would fit there; the
   area tree (ICODE) still cannot take it.
+
+## Addendum (2026-12-19, 11:50): Redzikowo
+
+- ICODE001.DAT: gmina Słupsk's chain (10 rows, 236 bytes) does not fit in the 174 bytes of
+  slack after its frame. The renamer now moves the frames after it down by whole 0x800
+  sectors and rewrites their start in the frame table (rows address their frame
+  relatively; no other slot points past the table). Poland 2011: 7 of 8 frames moved by
+  0x800, file 111,378,432 → 111,392,768 bytes; every frame's tree walks back with the same
+  508,617 rows, only names under the renamed rows differ (fork 3793794).
+- POINT021: the gmina's ADM name renamed when its county (from ICODE's local-language
+  frame through the ladder) is POWIAT SLUPSKI; the city Słupsk keeps its name.
+- Card: ICODE001 and POINT021 written, DRSTR plain sizes refreshed. Emulator: the country
+  pick reads the moved ICODE without trouble; City keyboard REDZIK lists REDZIKOWO
+  (one entry) and selects it. PASSED.
