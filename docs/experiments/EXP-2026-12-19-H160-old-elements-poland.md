@@ -84,3 +84,38 @@ the in-place renamer cannot add.
 - Card: ICODE001 and POINT021 written, DRSTR plain sizes refreshed. Emulator: the country
   pick reads the moved ICODE without trouble; City keyboard REDZIK lists REDZIKOWO
   (one entry) and selects it. PASSED.
+
+## Addendum (2026-12-19, 16:00): new rows and moved units in the area tree
+
+Owner asked not to drop names to make room ("build the structure so all of them fit"),
+and to be able to build such structures for countries with more units.
+
+- Area frame layout (ICODE001 and ICADMnnn, kind 1): lists in depth-first preorder, each
+  4-byte aligned; a list's last terminator holds the back-link to the list holding its
+  parent row (top list: ffffffff). Some lists carry a nameless 6-halfword entry between
+  their rows and the last terminator (rlen 6, nlen 0, roff, cnt, idx = row count) that
+  points at a list of its own: UNITED KINGDOM's county list ends with one (the list right
+  after WORCESTERSHIRE's subtree). Parsed with those entries, all 8 ICODE and 8 ICADM021
+  frames write back byte for byte and no frame has unreferenced bytes left.
+- How Navi loads a country's tree at startup (Navi.exe fn 0x3f2168 completion → 0x3f1214
+  walker, 0x3f1018/0x3f0e94 request builder): it reads one county subtree per request,
+  from the row's list up to the smallest roff of the other rows (and nameless entries)
+  that is greater, else to the country's end (next country row, else the frame's `tot`
+  from the frame table). The walker copies lists in file order and checks only u16
+  sizes; it never follows a list outside what was read. So lists must be in preorder,
+  and every pointer (rows and nameless entries) must be rewritten when the tree moves.
+- Crash seen before the fix (emulator, gdb on Navi): adding the city county WALBRZYCH
+  under WOJ. DOLNOSLASKIE grew every frame; the stale nameless entry still pointed at the
+  old offset, so WORCESTERSHIRE's read was 0x150 bytes short and the walker ran into
+  stale buffer bytes (access violation at 0x3f11da, size 0xfffd). Gmina-only moves had
+  grown the frames less and happened to stay inside the read.
+- Tools (fork osm2clarion `map-icons` 7b51b69): `tools/addr/icode_tree.py` (tree model,
+  serializer, edit_frames), `icode_moves.py` (append rows, copy subtrees, moves.json
+  remap), builds `--icode` for addr/inter/point/ev/frway, profile `[[addr.moves]]`.
+  New rows are appended at the end of their parent list (no existing ladder changes).
+- Emulator (card with all moves + renames, POINT021 rebuilt on the remap): boots normally
+  (Navi starts once, voice ready). City keyboard: GRABOWKA (POWIAT BIALOSTOCKI, WOJ.
+  PODLASKIE), ZASCIANKI (GRABOWKA, POWIAT BIALOSTOCKI), SZCZAWA (POWIAT LIMANOWSKI),
+  WALBRZYCH (WOJ. DOLNOSLASKIE), OSTROWICE (DRAWSKO POMORSKIE, POWIAT DRAWSKI),
+  REDZIKOWO (POWIAT SLUPSKI) and SLUPSK (WOJ. POMORSKIE). PASSED.
+- Open: ADDRE021 rebuilt on the new tree and a street search in a moved village.
