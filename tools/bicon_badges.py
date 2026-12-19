@@ -19,11 +19,13 @@ tile with the chain's name in plain letters or a simple picture, never a chain's
 
     python3 tools/bicon_badges.py show BICON001.DAT
     python3 tools/bicon_badges.py write BICON001.DAT OUT.DAT 16=max.png@0x385 27=zabka.png
+    python3 tools/bicon_badges.py write BICON001.DAT OUT.DAT --list skins/green-grid/chain-badges/bicon-pl.txt
     python3 tools/bicon_badges.py --selftest
 
 Stdlib only.
 """
 import argparse
+import os
 import struct
 import sys
 import zlib
@@ -51,6 +53,15 @@ def header(data, i):
     """(width, height, kind, code) from the 8 bytes before icon i."""
     off = table(data)[i][0]
     return struct.unpack_from(">4H", data, off - HDR)
+
+
+def factory_png(data, i):
+    """The PNG of icon i (up to IEND), to copy it under another code."""
+    off = table(data)[i][0]
+    p = off + 8
+    while data[p + 4:p + 8] != b"IEND":
+        p += 12 + struct.unpack_from(">I", data, p)[0]
+    return bytes(data[off:p + 12])
 
 
 def png_size(blob):
@@ -126,6 +137,7 @@ def selftest():
     assert new[:o1 - HDR] == data[:o1 - HDR] and new[o2 - HDR:] == data[o2 - HDR:]
     assert header(put(data, {1: (small, 0x2101)}), 1)[3] == 0x2101   # flag bits above 0x1fff
     assert put(data, {2: _png(32, 32)})[:o2 - HDR] == data[:o2 - HDR]
+    assert factory_png(data, 0) == _png(32, 32, (0, 0, 0), b"\0" * 300)
     for bad in ({5: small}, {1: b"nope"}, {1: _png(32, 32, extra=b"\0" * 4000)},
                 {1: (small, 0x100)}, {1: (small, 0x102)}):
         try:
@@ -142,7 +154,8 @@ def main(argv=None):
     ap.add_argument("cmd", nargs="?", choices=("show", "write"))
     ap.add_argument("bicon", nargs="?")
     ap.add_argument("out", nargs="?", help="write: output file")
-    ap.add_argument("slots", nargs="*", help="write: INDEX=badge.png[@CODE]")
+    ap.add_argument("slots", nargs="*", help="write: INDEX=badge.png[@CODE]; INDEX=slot:N copies icon N of the input")
+    ap.add_argument("--list", help="write: a file of lines 'INDEX SOURCE [CODE]', SOURCE relative to it or slot:N")
     ap.add_argument("--selftest", action="store_true", help="run the built-in test")
     a = ap.parse_args(argv)
     if a.selftest:
@@ -159,11 +172,20 @@ def main(argv=None):
         return 0
     if not a.out:
         ap.error("write needs OUT")
+    specs = list(a.slots)
+    base = "."
+    if a.list:
+        base = os.path.dirname(os.path.abspath(a.list))
+        for line in open(a.list, encoding="utf-8"):
+            f = line.split("#")[0].split()
+            if f:
+                specs.append("%s=%s" % (f[0], f[1]) + ("@" + f[2] if len(f) > 2 else ""))
     slots = {}
-    for s in a.slots:
+    for s in specs:
         i, _, rest = s.partition("=")
         path, _, code = rest.partition("@")
-        blob = open(path, "rb").read()
+        blob = factory_png(data, int(path[5:])) if path.startswith("slot:") else \
+            open(os.path.join(base, path), "rb").read()
         slots[int(i)] = (blob, int(code, 0)) if code else blob
     out = put(data, slots)
     open(a.out, "wb").write(out)
