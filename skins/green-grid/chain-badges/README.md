@@ -13,8 +13,9 @@ python3 tools/bicon_badges.py write BICON001.DAT OUT.DAT 2=skins/green-grid/chai
 python3 tools/imgpatch.py --image CARD.img --file BICON001/BICON001.DAT --from OUT.DAT
 ```
 
-Where the unit shows BICON icons (emulator, 2026-12-18): on the map for the five
-"Landmark Icons" kinds (charging station, restaurant, service area, hotel, hospital) and in
-the map preview of a POI list. Fuel stations and shops are not among those kinds. Which
-slot a POI gets is chosen by its brand code through a table in the firmware, so a slot
-only shows a badge for POIs written with that slot's brand code (open, EXP H158).
+Where the unit shows BICON icons (emulator, 2026-12-18/19, EXP H158): on the map for
+the five "Landmark Icons" kinds (charging station, restaurant, service area, hotel,
+hospital) and in the map preview of a POI list; fuel and shop codes are never drawn. The
+generic hotel slot 21 takes a replacement, but a chain slot whose bytes change falls back
+to the generic icon, even with another factory PNG in it. So these badges do not show on
+the map yet: the unit's check on a chain icon is still to be found.
