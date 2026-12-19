@@ -169,3 +169,26 @@ again? Then (17:44): hamlets too, since the old card had them; and make the gene
   on the map. PASSED.
 - Not checked: every one of the 498 remapped rows; a place in OSM with no addresses has a
   City Centre only.
+
+## Addendum 2026-12-19 22:00: no 2011 data left in Poland's address files
+
+Owner: yes to (1) settlements without the 2011 street file and (2) other-language names
+from OSM; the Map Version line is already solved (`[build] map_year = 26`, MMAIN001 stamp).
+
+- Frame languages on the 2011 card (country names in each frame): 5 German, 4 French,
+  2 English, 7 Italian, 10 Dutch, 6 Spanish, 8 Portuguese, 20 local. The card gives own
+  names to 2–14 Polish cities per language (German: 14, e.g. BRESLAU, LODSCH; English 2:
+  CRACOW, WARSAW) on the city county, gmina and city rows, plus German voivodeships.
+- Now from OSM `name:xx` of place=city nodes (fork 19e0ad9, `[addr.tree] languages`,
+  `translate = ["city"]`): 53 cities, e.g. German HIRSCHBERG, LIEGNITZ, STETTIN; French
+  CRACOVIE, VARSOVIE, RÉSOVIE. A name that only differs by accents (Łódź → LÓDZ) is skipped.
+  German voivodeships now carry the Polish row name, like the other languages.
+- Addresses: rule d of settle.py (no addr:city match) now picks the nearest OSM place of the
+  gmina from the new tree instead of the nearest 2011 street record. 8,539,398 addresses,
+  433,793 streets; ADDRE021 37.6 MB.
+- The addr step writes `street_ladders.json` (street, settlement ladder, mean position per
+  0.01° cell). INTER: 802,622 crossings take the ladder of the same street's addresses within
+  5 km, 52,039 the nearest addresses. POINT facilities, chargers and motorway ramps: nearest
+  addresses. Before, all four took ladders from the 2011 card's own records.
+- Emulator: boots (Navi once, voice ready); WROCLAW → LEGNICKA (WROCLAW), PLAC LEGIONÓW
+  (WROCLAW). PASSED. Not checked in the emulator: a German UI, a crossing search.
