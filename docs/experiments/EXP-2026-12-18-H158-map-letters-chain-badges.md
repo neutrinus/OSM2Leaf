@@ -84,3 +84,29 @@ the unit draws on the map, which is open.
 - [ ] Full Poland build with `map_letters = "pl"`, check the labels of a whole city.
 - [ ] One-variable test: a restaurant POI with a hotel-chain brand code, does it take the badge?
 - [ ] Find the code-to-BICON table (start from the triple table at 0x48ac28 and its readers).
+
+## Addendum 2026-12-19: which BICON slots take a replacement
+
+Map icons are layer-25 points of type `0x00ff` with a side entry `0x2000 | code`
+(`clarion_bg.emblem_entry`); scratch tests added them to the level-1/2 records of
+`B48R058R.DAT` near 51.0836, 17.0284 with Landmark Icons Restaurant and Hotel on.
+
+| Run | BICON change | Codes placed | Drawn |
+| --- | --- | --- | --- |
+| bc2 | slots 1-14: our badges | 0x0193 0x0195 0x01bc 0x0190 (fuel), 0x0391, 0x0dac, 0x0dad, 0x0dbe | fuel codes: nothing; 0x0391 knife and fork; 0x0dac bed; 0x0dad Best Western; 0x0dbe balladins (factory slots) |
+| bc3 | same | 0x0385-0x039c, 0x0dac-0x0e3f grid | all restaurant codes: generic knife and fork; hotel codes: generic bed or a chain logo |
+| bc4 | all slots: 1-bit numbered PNGs | hotel grid | nothing at all |
+| bc5 | all slots: 8-bit palette numbered PNGs, 768-byte palette | hotel grid | nothing at all |
+| bc6 | 21, 27: 2-colour 8-bit palette numbered; 22: our RGB badge | 8 codes as bc2 | 0x0dac, 0x0dbe: "21" |
+| bc7 | 21: numbered; 22: our palette badge; 27: our badge as 16-colour palette | 0x0dac 0x0dad 0x0dbe | all three: "21" |
+| bc8 | 21: numbered; 22: factory slot-27 PNG; 27: factory slot-61 PNG | same | all three: "21" |
+
+- FACT: the generic hotel slot 21 takes our PNG (2-colour, 8-bit palette, no tRNS).
+- FACT: a chain slot (22, 27) whose bytes change falls back to the generic hotel icon,
+  even when it holds another factory PNG byte for byte (bc8). The unit therefore checks
+  a chain slot against something we have not found: not a size or CRC table in ROM image A
+  (searched as LE/BE u32 and u16 runs), not the BICON001 common header.
+- Fuel and shop codes are never drawn on the map, whatever the slot.
+
+Next: find the reader of BICON001 in Navi.exe and the check on a chain icon (gdb on the
+emulator, break on the read of the BICON table), before any badge can show on the map.
