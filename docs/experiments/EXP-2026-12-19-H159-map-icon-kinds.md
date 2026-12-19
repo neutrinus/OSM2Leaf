@@ -1,0 +1,54 @@
+# EXP-2026-12-19-H159: which icon codes the QY7 map draws, and a patch for fuel
+
+Date: 2026-12-19. Requested by the repository owner ("can Navi show other categories too?").
+
+## Question
+
+EXP H158 found that only restaurant, hotel, hospital and rest-area codes draw on the map.
+Where is that decided, and can petrol stations, shops and parcel lockers be drawn too?
+
+## Method
+
+1. Sample: EU 2011 card (QSD-309-101), image A `Navi.exe` section `0x00011000`.
+2. Search the code section for 16-bit literals of the generic kind codes found in H158
+   (0x0384 restaurant, 0x0dac hotel, 0x07d0 hospital, 0x0cc8 rest area) within 512 bytes of
+   each other: one hit, the literal pool at VA `0x4c1b6e` (07d0 089c 0dac 0914 0384 0cc8).
+3. Disassemble the function that uses it (`tools/sh4dis.py --hex … --va 0x4c1980`).
+4. Patch with `tools/landmark_kinds.py patch CARD --in-place`, emulator run bc12
+   (leaf-hu-emulator, Wrocław, Landmark Icons Restaurant and Hotel on, drive al. Armii
+   Krajowej; scratch tile with icon points of codes 0x190, 0x193, 0x195, 0x1e2, 0x1e3, 0x1f0
+   and the H158 bc10 points; BICON with LIDL in slot 2 (0x195), ladybird in slot 12
+   (0x1e2), InPost in slot 13 (0x1e3)).
+5. Falsifier: if the fuel codes still do not draw after the patch, the table is not the gate.
+
+## Observations
+
+- `fn 0x4c19e0` zeroes a byte table of 0xe75 entries at its argument, then for setting ids
+  0, 7, 6, 1, 8 calls a reader (`jsr @r13`, value at `@(20,r15)`) and, when the value is 2,
+  sets a code range to 1, else to 0:
+
+  | Setting | Codes set | Kind |
+  | --- | --- | --- |
+  | 0 | 400-499 | petrol stations |
+  | 7 | 2000-2099 | hospital |
+  | 6 | 2204, 3500-3699 | hotel |
+  | 1 | 2324, 900-1099 | restaurant |
+  | 8 | 3272 | rest area |
+
+- The Leaf's Landmark Icons screen has rows Charging Station, Restaurant, Service Area,
+  Hotel, Hospital; setting 0 has no row, so 400-499 is never on (H158: fuel never drawn).
+- bc12 with the patch (two branches of the setting-0 block → `nop`, both copies, SUM4):
+  the factory BP logo (0x193), the generic pump, and our LIDL, ladybird and InPost badges
+  draw at 1/32 mi, next to the restaurant and hotel badges of H158.
+
+## Interpretation
+
+- FACT: the table built by `fn 0x4c19e0` is the gate for map icons; codes outside its
+  ranges or above 0xe74 never draw.
+- FACT: with `landmark_kinds.py` the fuel range 400-499 draws always. Free codes in it
+  (e.g. 0x1e0-0x1e7, 0x1f0-0x1f3 hold no Polish fuel brand) can carry shop and parcel-locker
+  badges without filing them under hotel or restaurant.
+- Not checked: whether the patch has side effects outside the map (the table is local to
+  icon drawing as far as read); the car.
+
+Screens: project files `osm2leaf/odznaki-2026-12-19/bc12-*.png`.

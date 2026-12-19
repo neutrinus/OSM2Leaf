@@ -165,7 +165,8 @@ def main(argv=None):
         path, _, code = rest.partition("@")
         blob = open(path, "rb").read()
         slots[int(i)] = (blob, int(code, 0)) if code else blob
-    open(a.out, "wb").write(put(data, slots))
+    out = put(data, slots)
+    open(a.out, "wb").write(out)
     print("wrote %d badges to %s" % (len(slots), a.out))
     return 0
 
