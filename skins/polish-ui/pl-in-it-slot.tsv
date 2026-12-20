@@ -41,6 +41,7 @@
 0	38	W pobliżu celu
 0	39	Blisko domu
 0	40	W pobliżu punktu na mapie
+0	41	OK
 0	42	Włącz ustawienia zabezpieczeń
 0	43	ID użytkownika
 0	44	Hasło
@@ -72,6 +73,7 @@
 0	70	Przywróć domyślne powiadomienia
 0	71	Automatycznie zapisuj używane stacje ładowania
 0	72	Priorytet timerów
+0	77	60 min
 0	78	Ładuj przed włączeniem klimatyzacji
 0	79	Klimatyzacja przerywa ładowanie baterii
 0	80	Zmień nazwę
@@ -120,6 +122,7 @@
 0	126	Średnio
 0	127	Bieżąco
 0	128	Silnik
+0	129	Klimatyzacja
 0	130	Inne
 0	131	Łączenie
 0	132	Pon.
@@ -136,7 +139,9 @@
 0	143	Możesz nie dotrzeć do celu
 0	144	Bieżący zasięg:
 0	145	ID jednostk.
+0	146	ID TCU:
 0	147	Telefon TCU:
+0	148	ID SIM:
 1	0	Równoważne⏎zużycie
 1	1	Około
 1	7	Ostatnie
@@ -195,6 +200,7 @@
 1	84	Telefon:
 1	85	Opłata za ładowanie:
 1	86	Płatny
+1	87	Bezpłatne
 1	88	Publiczne:
 1	89	Dostępna
 1	90	Niedostępna
@@ -226,6 +232,7 @@
 1	141	Bardzo niski stan baterii, zasięgu nie można pokazać na mapie.
 1	142	Informacja niedostępna, ponieważ cel jest dalej niż bieżący zasięg.
 1	143	Dodać jako⏎etap
+1	144	. Czy to OK?
 1	145	Dodać do celu?
 1	146	Zapisz przypomnienie o stacji ładowania przed włączeniem tej funkcji.
 1	147	Przywrócić wszystkie ustawienia domyślne?
@@ -262,22 +269,32 @@
 2	40	Klimatyzacja OFF
 2	43	Stan
 2	47	Głośność i dźwięki
+2	48	Audio Bluetooth
 2	51	Tryb odtwarzania
 2	52	Ustawienia ekranu
 2	54	Ustawienia
+2	55	Podcasty
 2	57	Menu
 2	58	Tryb odtwarzania
+2	61	Playlisty
 2	62	Utwory
 2	63	Artyści
+2	64	Albumy
+2	65	Gatunki
 2	66	Kompozytor
 2	67	Wzmocnienie
+2	69	Mix
 2	70	Powtórz
+2	71	Lista stacji
 2	72	Losowo
 2	73	PŁYTA
 2	74	Wszyscy wykonawcy
 2	75	Wszystkie albumy
 2	76	Wszystkie utwory
+2	77	Audio wył.
+2	78	Filtr PTY
 2	79	Odśwież listę stacji radiowych
+2	80	Pauza
 2	81	Ekran
 2	83	Odtwarzaj
 2	85	Głośność CARWINGS
@@ -285,15 +302,22 @@
 2	88	Głośność dzwonka
 2	91	Głośność/prędkość
 2	92	Ustawienia
+2	93	Podcasty
+2	95	Kamera
+2	96	Tryb
 2	98	Głośność rozmówcy
 2	99	Głośność mikrofonu
 2	100	Menu
+2	102	Playlisty
 2	103	Artyści
+2	104	Albumy
 2	105	Utwory
+2	106	Gatunki
 2	107	Kompozytor
 2	108	Wróć
 2	109	Powtórz utwór
 2	110	Odtwa-⏎rzanie
+2	111	MIX płyta
 2	112	Powtórz folder
 2	113	MIX folder
 2	114	Głośność
@@ -303,6 +327,7 @@
 2	118	Losowo
 2	119	Powtórz
 2	121	Utwory
+2	122	Albumy
 2	123	1
 2	124	Wsz.
 2	125	Niska
@@ -315,6 +340,8 @@
 2	132	Powtórz wszystkie utwory
 2	133	Powtórz 1 utwór
 2	134	Powtórz grupę
+2	135	Filtr PTY
+2	136	Mix
 2	138	MIX wszystkie utwory
 2	139	MIX grupa
 2	140	Kanał
@@ -331,12 +358,16 @@
 3	1	Sprawdź pamięć USB lub iPoda
 3	2	Odczyt pamięci USB
 3	3	Nie można odtworzyć
+3	4	Jasność
+3	5	MIX płyta
 3	6	MIX folder
 3	7	Powtórz folder
 3	8	Powtórz utwór
 3	9	Utwór
+3	11	AF (częstotl. alternatywne)
 3	12	MAGAZYN
 3	13	!!ALARM!!
+3	15	Audio wył
 3	16	Wyłącz mix
 3	17	Losowe utwory
 3	20	Losowe albumy
@@ -361,10 +392,12 @@
 3	50	OPINIE
 3	51	MUZYKA POP
 3	53	Przerwanie PTY
+3	58	REG (regionalne)
 3	59	RELIGIA
 3	61	MUZYKA ROCK
 3	63	NAUKA
 3	64	SPOŁECZNE
+3	68	Sport
 3	70	TEST ALARMU
 3	72	PODRÓŻE
 3	73	POGOD
@@ -388,29 +421,41 @@
 3	108	Powtórz 1 utwór
 3	109	Powtórz grupę
 3	110	Brak obrazu
+3	111	Rozmowy
 3	112	MUZYKA LEKKA
 3	115	MIX wszystkie utwory
 3	116	MIX grupa
 3	117	WIADOM.
 3	118	MAGAZYN
+3	119	Info
+3	120	Sport
+3	121	Edukacja
 3	122	SŁOWO
 3	123	KULTURA
 3	124	NAUKA
 3	125	INNE
+3	126	Pop
+3	127	Rock
 3	128	LEKKA
+3	129	Lekka
 3	130	KLASYKA
 3	131	MUZYKA
 3	132	POGOD
 3	133	EKONOMIA
 3	134	DZIECI
 3	135	SPOŁECZ.
+3	136	Religia
 3	137	OPINIE
 3	138	PODRÓŻ
 3	139	ROZRYWKA
+3	140	Jazz
+3	141	Country
 3	142	KRAJOWA
 3	143	OLDIES
+3	144	Folk
 3	145	DOKUMENT
 3	147	ALARM!
+3	148	Audio⏎Bluetooth
 3	149	Dla bezpieczeństwa rozejrzyj
 4	0	Przerwanie alarmowe
 4	1	Brak podłączonego urządzenia audio.⏎Ponów połączenie z urządzenia audio.
@@ -420,6 +465,7 @@
 4	6	Ponów połączenie z urządzenia audio.
 4	8	" nie jest możliwe z tym urządzeniem.
 4	9	Rozłączono Audio Bluetooth.
+4	10	Brak odpowiedniej listy.
 4	12	 zatrzymany
 4	13	Audio Bluetooth zatrzymane.
 4	14	Audio Bluetooth nie jest możliwe z tym urządzeniem.
@@ -428,6 +474,7 @@
 4	18	Kanały informacji
 4	19	Kanały informacji
 4	20	Kanał informacji
+4	21	Operator
 4	22	Ulubione kanały
 4	23	Edytuj listę kanałów
 4	24	Ustawienia kanału informacji
@@ -436,9 +483,11 @@
 4	27	Pobieraj automatycznie
 4	29	Dodaj do ulubionych
 4	30	Zapisz ulubiony kanał
+4	31	Pauza
 4	32	Ulubione kanały
 4	33	CARWINGS ustaw.
 4	34	Dodaj do trasy
+4	35	Usuń kanał
 4	36	Zablokuj st.
 4	37	Zdjęcie
 4	38	Detale
@@ -469,6 +518,7 @@
 4	64	Aby zapisać ustawienia, trzeba wysłać dane do centrum.  Wysłać teraz?
 4	65	Usługa wymaga subskrypcji.  Sprawdź subskrypcję i hasło.
 4	66	Pobieranie
+4	67	Pobieranie
 4	69	System zajęty.
 4	70	Nie udało się połączyć z centrum.
 4	71	Łączność telematyczna zajęta.  Spróbuj później.
@@ -476,6 +526,7 @@
 4	73	Brak usługi.
 4	74	Dodać do ulubionych?
 4	75	Pobrać ponownie?
+4	76	Połączyć ponownie z centrum?
 4	77	Pozostała dodatkowa treść.  Pobrać teraz?
 4	78	Nie udało się połączyć z centrum.
 4	79	Nie udało się połączyć z centrum.
@@ -511,6 +562,7 @@
 4	117	Pobieranie info
 4	118	Pobierz info o ruchu
 4	119	Usuń
+4	120	?
 4	121	Kanał <
 4	122	> usunięto.
 4	123	Ustaw cel
@@ -529,6 +581,7 @@
 4	138	Wróć
 4	139	Szczegóły
 4	140	Menu⏎mapy
+4	141	Wolno
 4	142	Ulubione POI
 4	143	Zmieniły się ograniczenia czasowe na trasie.  Przeliczyć?
 4	144	Zmieniły się ograniczenia czasowe na trasie.  Przeliczyć?
@@ -542,6 +595,7 @@
 5	2	Informacje o ruchu TMC
 5	3	Ruch na trasie
 5	4	Ruch w pobliżu
+5	5	Pogoda
 5	6	Wybór ikon TMC
 5	7	Wybierz dostawcę TMC
 5	8	Info o ruchu
@@ -557,6 +611,7 @@
 5	18	Pogoda i drogi
 5	19	Informacje
 5	20	Prognozy ruchu
+5	21	Pogoda
 5	22	Automat.
 5	23	Ręcznie
 5	24	Pilne informacje o ruchu TMC
@@ -565,12 +620,17 @@
 5	27	Droga zamknięta
 5	28	Informacje
 5	29	Roboty drogowe
+5	30	Śliska droga
+5	31	Pogoda
 5	32	Uszkodzony pojazd
+5	33	Ruch pod prąd
 5	34	Uwaga
 5	35	Opóźnienie
 5	36	Mgła, słaba widoczność
 5	37	Zwężenie jezdni
+5	38	Duże wydarzenie
 5	39	Deszcz
+5	40	Zła nawierzchnia
 5	41	Śnieg
 5	42	Pojazd pod prąd
 5	43	Wiatr
@@ -601,6 +661,7 @@
 5	71	Nie odebrano informacji o pogodzie.
 5	72	Odebrano informacje o drogach.  Naciśnij MAP, aby zobaczyć więcej.
 5	73	Telefon
+5	74	Wybierz
 5	75	Książka tel. pojazdu
 5	76	Lista połączeń
 5	77	Kopiuj z pamięci telefonu
@@ -614,11 +675,13 @@
 5	85	Książka telefoniczna pojazdu
 5	86	Książka telefoniczna pojazdu
 5	88	Info Bluetooth
+5	89	Klawiatura
 5	90	Usuń dane z pamięci
 5	91	Edytuj
 5	92	Konfiguracja przesyłania danych
 5	93	Wybierz dostawcę
 5	94	Sparuj urządzenie
+5	95	Kopiuj z historii połączeń
 5	96	Sparowane telefony
 5	97	Lista sparowanych urządzeń
 5	98	Zestaw głośnom.
@@ -636,8 +699,10 @@
 5	112	Połączenia przychodzące
 5	113	Kopiuj z pamięci telefonu
 5	114	Wpisz DANE klawiaturą
+5	115	Przychodz
 5	116	Dodaj nowy
 5	117	Wychodzące
+5	118	Wybierz
 5	119	Książka tel. pojazdu
 5	120	Lista połączeń
 5	121	Odbierz
@@ -650,9 +715,11 @@
 5	128	Usuń
 5	130	Połącz
 5	131	Pobierz jeden element
+5	132	Paruj telefon
 5	133	Książka tel. auta
 5	134	Dom
 5	135	Ogólne
+5	136	Biuro
 5	137	Inne
 5	138	Edytuj
 5	139	Lista sparowanych urządzeń
@@ -664,8 +731,11 @@
 5	146	Sparuj urządzenie
 5	147	Pamięć telefonu
 5	148	Dzwonek pojazdu
+5	149	Kopiuj z historii połączeń
 6	0	Nr pozycji
+6	1	Sparowane telefony
 6	2	Zestaw głośnom.
+6	7	Klawiatura
 6	8	Wybierz dostawcę
 6	10	Lista połączeń
 6	11	Info Bluetooth
@@ -700,6 +770,7 @@
 6	48	 kontakt(ów) pobrano.  Wolna pamięć:
 6	50	Pobieranie nieudane.
 6	51	Anulowanie pobierania.
+6	52	Pobieranie
 6	54	Telefon komórkowy Bluetooth niepodłączony.
 6	55	Łączenie telefonu.  Proszę czekać
 6	58	 połączony
@@ -795,9 +866,11 @@
 7	22	Diagnostyka CAN auta
 7	24	Diagnostyka AV
 7	25	Informacje o wersji
+7	26	Info
 7	27	Kontrola/regulacja
 7	28	Zestaw głośnom., CARWINGS
 7	29	Głośność zestawu głośnomówiącego
+7	30	Test mikrofonu
 7	31	Kolejne info o błędach
 7	32	Usuń rejestr połączeń jednostki
 7	33	Ekran błędnej pozycji
@@ -809,10 +882,12 @@
 7	39	Panel dotykowy (szczegóły)
 7	40	Pasek widma kolorów
 7	41	Pasek gradacji
+7	42	Sterownik
 7	43	Informacje o czujnikach
 7	44	Sygnał
 7	45	Antena GPS
 7	47	Głośn
+7	48	Średni
 7	49	Niska
 7	50	Ustaw
 7	51	Zeruj
@@ -821,11 +896,13 @@
 7	55	Dźwięk podstawowy
 7	56	Wyjście dźwięku (szczegóły)
 7	57	Test głosu nawigacji
+7	58	Test dźwięku głosu tel.
 7	59	Wyślij
 7	60	Informacje o wersji (szczegóły)
 7	71	Sygnały pojazdu
 7	72	Biały ekran
 7	73	Nawigacja
+7	75	Kamera
 7	76	Diagnostyka CAN pojazdu (szczegóły)
 7	77	Diagnostyka AV (szczegóły)
 7	78	Głosowe wskazówki bezpiecznej jazdy
@@ -835,7 +912,9 @@
 7	84	Inicjalizacja danych użytkownika
 7	85	Przesył danych
 7	86	Rok
+7	87	Data
 7	88	Godz.
+7	89	Minuty
 7	90	Połączenie z centrum kontroli jakości
 7	91	Inicjalizacja danych użytkownika (szczegóły)
 7	92	Zestaw głośnom., CARWINGS (szczeg.)
@@ -936,6 +1015,7 @@
 8	62	Wersja nawigacji
 8	63	Przypomn. 2
 8	64	Położenie
+8	65	Pogoda
 8	66	Ruch w pobliżu
 8	67	Język
 8	69	GPS
@@ -974,6 +1054,7 @@
 8	116	Wtorek
 8	117	Środa
 8	118	Czwartek
+8	119	Piątek
 8	120	Sobota
 8	121	Liczba satelitów
 8	122	pomiar
@@ -1034,6 +1115,7 @@
 9	30	Ustawienia mapy
 9	31	Usuń historię poprzednich celów
 9	32	Usuń poprzedni cel
+9	33	Kamera
 9	34	Wskazówki na skrzyżowaniach
 9	36	Kryteria trasy
 9	37	Import danych
@@ -1058,8 +1140,13 @@
 9	59	Mapa
 9	60	Przywróć
 9	61	Szpital
+9	62	Hotel
 9	63	Restauracje
 9	64	MOP
+9	65	Poz. 1
+9	66	Poz. 2
+9	67	Poz. 3
+9	68	Poz. 4
 9	69	Ikony celu/etapów
 9	70	Szer./dł. geograficzna
 9	71	Ikony książki adresowej
@@ -1105,6 +1192,7 @@
 9	112	Imię
 9	113	Zapisz pozycję
 9	114	Zmień trasę
+9	115	Info POI
 9	116	Automatyczne oświetlenie kabiny
 9	117	Czułość świateł
 9	118	Interwał wycieraczek wg prędkości
@@ -1128,6 +1216,7 @@
 9	142	Wybierz język
 9	143	Jednostki
 9	145	Selektywne odblokow. drzwi
+9	146	Blokada Intelligent Key
 9	147	Zapisz bieżącą trasę
 9	148	Czas letni
 9	149	Małe litery
@@ -1144,6 +1233,7 @@
 10	11	Zmień pozycję
 10	12	Zmień pozycję
 10	13	Przesunięcie (min)
+10	14	Autostrada
 10	15	Edytuj
 10	16	Inne
 10	17	Automatyczny widok autostrady
@@ -1157,6 +1247,7 @@
 10	26	Powrót
 10	27	Poziom czerni
 10	28	Klawiatura
+10	29	Auto północ przy zoomie
 10	30	Import danych
 10	31	Eksport danych
 10	32	Import
@@ -1177,12 +1268,16 @@
 10	48	Dzień
 10	49	Noc
 10	50	Info o stacji
+10	51	wł.
 10	52	Usuń poprzedni cel
 10	53	Inicjalizacja karty SD z mapami
 10	54	Zwięzła
 10	55	Pełna
+10	56	Duża
 10	57	Średnio
 10	58	Mała
+10	60	2D
+10	63	3D
 10	64	Północ u góry
 10	65	Kierunek
 10	66	Kierunek jazdy u góry
@@ -1195,11 +1290,13 @@
 10	76	Fala
 10	77	Dźwięk
 10	78	Gong
+10	79	Melodia
 10	80	Brak
 10	89	Restauracje
 10	91	Rodzina
 10	92	Czas wolny
 10	93	Praca
+10	94	Noclegi
 10	95	Znajomi
 10	96	Brak
 10	97	Brak
@@ -1207,6 +1304,10 @@
 10	99	Co 60 min
 10	100	Co 120 min
 10	101	Co 30 min
+10	103	L
+10	104	P
+10	105	Pr
+10	106	T
 10	107	Automat.
 10	115	Polski
 10	119	Nieokreślone
@@ -1239,6 +1340,7 @@
 11	6	Zmiana audio
 11	7	 zakończone.
 11	8	Nie można przełączyć audio
+11	9	 nie powiodło się.
 11	13	Brak danych dla tego miejsca.
 11	14	Etap zmieniony.
 11	15	Etap usunięty.
@@ -1294,6 +1396,7 @@
 11	80	Inne trasy
 11	81	Szer./dł. geograficzna
 11	82	Wjazd/zjazd autostrady
+11	83	Centrum
 11	84	Skrzyżowanie
 11	85	Nowy adres
 11	86	Zmień kraj
@@ -1316,6 +1419,7 @@
 11	103	Dodaj etap
 11	104	Inne trasy
 11	105	Wjazd/zjazd autostrady
+11	106	Centrum
 11	107	Skrzyżowanie
 11	108	Poprzedni punkt startu
 11	109	Zapisane trasy
@@ -1328,7 +1432,7 @@
 11	117	Ulica
 11	118	1. ulica
 11	119	2. ulica
-11	120	Miast
+11	120	Miasto
 11	122	Pokaż na trasie
 11	123	Szukaj w pobliżu celu
 11	124	W pobliżu bieżącej pozycji
@@ -1336,13 +1440,14 @@
 11	126	Wejście POI
 11	127	Zmień pozycję
 11	128	Nowy adres
-11	129	Stan
+11	129	Kraj
 11	130	Kod
 11	131	Ulica
 11	133	Wybierz miasto
 11	134	W pobliżu bieżącej pozycji
 11	135	W pobliżu celu
 11	136	Jedzenie
+11	137	Noclegi
 11	138	Parkingi
 11	139	Podróż
 11	140	Stacje paliw
@@ -1355,12 +1460,13 @@
 11	147	Rozrywka
 11	149	Szukaj wzdłuż trasy
 12	0	Dom
-12	1	Miast
-12	2	Stan
+12	1	Miasto
+12	2	Kraj
 12	3	Nazwa
 12	4	Info o trasie
 12	5	Historia
 12	6	Następna strona
+12	7	Lista
 12	8	Bez numeru
 12	9	Usuń
 12	10	Wg kategorii
@@ -1379,6 +1485,7 @@
 12	25	Nazwa
 12	26	Adres
 12	27	Telefon
+12	28	Autostr.
 12	30	⏎Dodano etap 1 do trasy.
 12	32	⏎Dodano etap 2 do trasy.
 12	34	⏎Dodano etap 3 do trasy.
@@ -1414,6 +1521,8 @@
 12	77	Zmień trasę
 12	78	Lista manewrów
 12	79	Wejście POI
+12	80	Info POI
+12	81	Wyznacz trasę
 12	82	Info o trasie
 12	83	Zmień trasę
 12	84	Głos
@@ -1433,6 +1542,7 @@
 12	98	Symulacja
 12	99	Używaj promów
 12	100	Najszybsza
+12	101	Min. autos.
 12	102	Najkrót.
 12	103	Dodaj cel
 12	104	Dodaj etap
@@ -1441,6 +1551,8 @@
 12	111	Wznów trasę
 12	112	Anuluj trasę
 12	113	Najszybsza
+12	114	Min. autostr.
+12	115	Najkrótsza
 12	116	Głos
 12	117	Oblicz
 12	118	Przelicz
@@ -1453,6 +1565,7 @@
 12	125	Zaawansowane kryteria trasy
 12	126	Najkrótsza
 12	127	Najszybsza
+12	128	Min. autostr.
 12	129	Drogi z ograniczeniem czasowym
 12	130	Używaj stref do ominięcia
 12	131	Automatyczna nowa trasa
@@ -1489,6 +1602,7 @@
 13	33	Kontrast
 13	34	Tło
 13	114	Nast
+13	120	W
 13	122	PARKING
 13	123	Ostatnie 5
 13	124	Wszystkie
@@ -1500,11 +1614,17 @@
 13	132	ikona
 13	133	numer
 13	134	OTOCZENIE
+13	135	ZOOM⏎-
+13	136	ZOOM⏎+
 13	140	Brak trasy
 13	141	Resetuj interwał
 13	142	Czas podróży
+13	143	Mijany węzeł
 13	144	Bieżąca droga
 13	145	Poprzednia droga
+13	146	Za
+14	52	PON.
+14	56	Za
 14	66	OK
 14	69	Ponowne włączanie ekranu...
 14	70	Naciśnij /, aby włączyć ekran.
@@ -1513,9 +1633,11 @@
 14	79	Ateny
 14	80	Atlantyk
 14	82	Azory
+14	83	Bagdad
 14	86	Pekin
 14	87	Belgrad
 14	88	Bogota, Lima
+14	91	Bukareszt
 14	93	Kair
 14	94	Kalkuta
 14	96	R.Z.Przyl.
@@ -1524,14 +1646,20 @@
 14	102	Wschodni
 14	103	Jekaterynbur
 14	105	Grenlandia
+14	108	Hawaje
 14	114	Jerozolima
 14	116	Katmandu
 14	120	Londyn
 14	122	Meksyk
+14	123	Atlantyk środkowy
 14	124	Midway, Samoa
 14	125	Moskwa
 14	126	Górski
+14	128	Nowa Fundl.
+14	130	Pacyfik
 14	131	Paryż
+14	137	Seul
+14	140	Teheran
 14	141	Tokio
 14	143	Afryka Zachodnio-Środkowa
 15	22	Następna droga
@@ -1539,8 +1667,11 @@
 15	27	⏎Ustawiono jako nowy cel.
 15	28	OK
 15	32	Anuluj
+15	33	POI
+15	34	Pozostała trasa
 15	35	Włóż kartę SD, aby rozpocząć aktualizację programu, i dotknij OK.
 15	36	Warunki ruchu się zmieniły,
+15	37	Za
 15	38	Przekroczono maksymalną odległość do celu lub etapu.
 15	39	Brak drogi w pobliżu.  Nawigacja wznowi się po wjechaniu na trasę.
 15	40	Nie znaleziono drogi wokół etapu
@@ -1632,6 +1763,8 @@
 15	142	Na
 15	143	Na
 15	144	Za
+15	145	i
 15	146	Kierunek
 15	147	kier.
 15	148	Od
+15	149	do

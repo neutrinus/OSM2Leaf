@@ -227,3 +227,31 @@ addr step. Fork osm2clarion `map-icons` fc13d93, 723b956, 52fcf1c, 3e67191.
 - Left: "Centro città" (street field) and "Elenco" (List button) untranslated; level 1–2
   factory POI labels without Polish letters (KOSCIOL SW. KRZYSZTOFA); country names without
   slots (SLOWACJA).
+
+## Addendum 2026-12-20 (2): what the full set left
+
+Owner: "To dokończ niezrobione". Fork osm2clarion `map-icons` 1fe6dee, c8c767a, e3a7327.
+
+- Polish UI: the last 149 strings that still showed Italian in the slot are translated
+  (1,764 rows), among them "Centro città" → "Centrum" (street field) and "Elenco" → "Lista";
+  "City"/"Country" rows that said "Miast"/"Stan" now say "Miasto"/"Kraj". Every chunk keeps
+  its size (free bytes 80 to 1,476). Emulator: PASSED (Nowy adres shows Kraj POLSKA,
+  Ulica Centrum; keyboard button Lista).
+- Country names: `[addr.tree] countries = { 7 = { ISO = name } }` renames the Italian frame's
+  country rows in ICODE001 and ICADM021 when the tree is rebuilt, with the map-font slots
+  (SŁOWACJA, WĘGRY, WŁOCHY, ŁOTWA). The separate icode_names.py pass is no longer needed;
+  it had also missed ICADM021, which still said POLONIA.
+  Trap: first try let the country list grow by 6 halfwords; Change Country then showed
+  "Brak danych dla tego miejsca" and hung (another country's files point into the frame by
+  offset). With the list kept at its length (last row takes the slack) the list shows the
+  Polish names. PASSED. The list sorts Ł after W (slot byte 0xA3).
+- Level 1–2 labels: `rd_build.py --drop-names` (build passes it with background names)
+  leaves the 2011 card's place, water and POI labels inside Poland out of the level-1/2
+  records it writes roads into: 128,683 labels over the four cells. Map at 1/16 and 1/8 mi
+  in Wrocław: only OSM labels (ŁAGIEWNICKA, ZŁOTOSTOCKA, the Żabka frogs, BP/Shell badges).
+  Parcels with no road keep the card's labels (none seen).
+- Addr memory by voivodeship: tried (the house rows of one voivodeship at a time, owners of
+  every link from a first pass). Peak about 12.0 GB instead of 12.9 GB and 246 of 433,892
+  streets get other ranges (border links, order of joins). Not kept: the bulk is the road
+  link index and its whole-link cache, which every voivodeship shares; the reading of the
+  addresses alone peaks near 10 GB. A real cut needs those structures slimmed.
