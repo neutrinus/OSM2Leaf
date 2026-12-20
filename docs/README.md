@@ -6,10 +6,10 @@ documentation index. The how-to guides for the three things most people come
 for (EU maps on a US unit, an own theme, a Polish UI) are in the
 [top-level README](../README.md).
 
-The "Scope" and "Roadmap" sections below describe the original goal (an OSM
-map compiler in this repository). Map generation moved to
+Map generation moved to
 [neutrinus/osm2clarion](https://github.com/neutrinus/osm2clarion) on
-2026-11-25; they are kept as a record of that phase.
+2026-11-25; the old scope and roadmap of an OSM compiler in this repository
+are in the Git history.
 
 ## Target hardware
 
@@ -26,18 +26,6 @@ The primary research sample is the EU 2011 image
 `LEAF_2011-2012_QSD-309-101_navi158_eu.img` because it matches the ZE0
 generation. The project owner's car is a **US 2011 Leaf**; the US SD dump will
 be the ground truth for market-specific layout and version checks.
-
-## Scope
-
-Target data coverage, in priority order:
-
-1. **Dolnośląskie voivodeship** — fully detailed (all roads, addresses,
-   names, POIs as far as the format permits).
-2. **All of Poland** — complete road network.
-3. **Europe** — rough motorway/trunk network for cross-border routing.
-
-Roads and routing come first. Addresses, POIs and names are investigated as
-the format allows.
 
 ## Verified findings
 
@@ -184,14 +172,3 @@ python3 tools/verify.py --root /path/to/root
 - [Full-system emulation vs. L3 (SoC map, QEMU boot probe)](research/full-system-emulation.md)
 - [Open questions](research/open-questions.md)
 - [Data handling and licensing](legal.md)
-
-## Roadmap of the research phase (historical)
-
-1. Finish the format description: tile grid, `MMAIN001.DAT`, `RDSTM001`,
-  `LDTBL`/lookup tables, address/POI record layouts.
-2. Decode the firmware container enough to inspect `Navi.exe` and confirm the
-  reader/decompressor logic, especially `HCXCmpLib`.
-3. Obtain and compare the US 2011 SD dump; document market differences.
-4. Build a minimal offline toolchain: read maps → export to an intermediate
-  format → regenerate byte-identical containers for unchanged tiles.
-5. Only then attempt a synthetic tile and a first on-car test with a spare SD.
