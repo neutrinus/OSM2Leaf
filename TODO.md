@@ -787,6 +787,18 @@
   - Falsifier: no module registers id 21, or its command 3 does not reach `CreateProcess`/`ShellExecute`.
   - Claims: C-10430–C-10439
 
+- [x] **M1.65 — FM on the EU card in a USA unit: tuner bus addresses, micom frames, fix of the M1.60 patch**
+  - Status: done · Owner: claude/project-thread-gi3w48 · Critical: no · Pair: solo
+  - Depends: M1.60
+  - Goal: without the car as a feedback loop, find what the tuner layers (`RDSCC`/`RBDS_CC`, EU/US `Audio.exe`, NK1 `anwdrv.dll`) send to the audio microcontroller, why the M1.60 card did not change FM, and what a card-side patch can still do.
+  - Precheck: `python3 tools/audio_rds_launch.py --selftest` passes.
+  - Scope: static decompilation (Ghidra headless), PySh4 runs of the tuner IOCTLs, leaf-hu-emulator boot of the patched EU card; no NAND or micom writes.
+  - Done when: an EXP with the bus address of each tuner class, the frame table, the reason the M1.60 patch did nothing, a fixed tool with an emulator frame to the RDS address, and one car test plan; claims.
+  - Stop: one session; no vendor bytes or decompiled vendor code committed.
+  - Falsifier: `CRds` and `CRbds` use the same bus address, or no frame reaches the RDS address after the fix.
+  - Claims: C-10600–C-10609
+  - Result: EXP-2026-12-20-M1.65-fm-tuner-bus-and-thread-wait; EU RDS = LA 0x27, US RBDS = 0x67; M1.60 tuner thread waited for module 52 and was never created; `audio_rds_launch.py` now also sets the wait to 0x36, emulator frame `60 71 27 … 70 1a ff`; car test open (Marek)
+
 - [ ] **H120 — Three checks that say PASS when nothing was checked (found by running the tools on a clean host)**
   - Status: open · Owner: — · Critical: no · Pair: required
   - Depends: — (serves M5.61 and M5.35: their gates run the card verifier chain on hosts we do not control; rule 17)
