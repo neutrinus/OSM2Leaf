@@ -192,3 +192,38 @@ from OSM; the Map Version line is already solved (`[build] map_year = 26`, MMAIN
   addresses. Before, all four took ladders from the 2011 card's own records.
 - Emulator: boots (Navi once, voice ready); WROCLAW → LEGNICKA (WROCLAW), PLAC LEGIONÓW
   (WROCLAW). PASSED. Not checked in the emulator: a German UI, a crossing search.
+
+## Addendum 2026-12-20: the full set (owner: "zrealizuj komplet")
+
+Five items: level 5 at the factory share, Polish letters in the lists, Polish UI without
+cut words, the level 3–5 names sections rebuilt instead of tombstones, less memory in the
+addr step. Fork osm2clarion `map-icons` fc13d93, 723b956, 52fcf1c, 3e67191.
+
+- Skin strings: a frame is `[u32 len][UTF-16][u16 NUL][pad4]` (see the 2026-12-19 note).
+  First emulator run of a skin rewritten with longer texts and the chunk sizes written
+  again (records after the chunks moved, section 3 kept): the skin does not load at all
+  (no "Skins = 36905" in the debug log, SYS_NOTIFY_SYSTEM_SHUTDOWN, restart loop). Second
+  run with every chunk at its old size and offset, zero fill at the end: boots once, Polish
+  menus with full words ("Ustawienia mapy", "Preferencje trasy"). PASSED. Rule: a chunk keeps
+  its size; free bytes per chunk after the Polish set 92 to 1,496. 264 abbreviations
+  expanded, 6 left (no room or the button is narrow).
+- Level 5: with level-5 shapes from the coarse graph the factory 44% share fits; 69 routes,
+  3,988 shapes in 4 records, fullest parcel (5,4) needs offset word 27,694 of 65,535. Route
+  Wrocław → Gdańsk 488 km, 4:58, guidance starts, the route draws at 64 km on the S5.
+  Level 5 itself draws no roads in the emulator, same as before this change.
+- Lists with Polish letters: `[build] list_letters = true` writes ADDRE/INTER/POINT/ICODE
+  names with the map-font slots; keys stay ASCII. Emulator: typing WROCLAW lists WROCŁAW,
+  WROCŁAWICE, NOWA WIEŚ WROCŁAWSKA; streets WŁADYSŁAWA ŚLEBODZIŃSKIEGO, LEGNICKA (WROCŁAW);
+  GDAŃSK (WOJ. POMORSKIE). PASSED.
+- Trap: the Polish UI uses the Italian slot, so the Italian frame of the area tree showed
+  BRESLAVIA and the country list POLONIA. The Polish profile now leaves Italian out of
+  `[addr.tree] languages`; after an icode rebuild, `icode_names.py set --lang 7` with
+  `countries-pl.tsv` must run again (the build does not do it yet).
+- Names sections: the coarse step drops 3,225 card labels inside Poland before numbering
+  route labels; the background step stones only 2. Map: ŁAGIEWNICKA, ŁACIŃSKA; at 64 km
+  WROCŁAW, WŁOCŁAWEK.
+- Addr memory: house points no longer kept in the country step, 13.9 → 12.5 GB (peak RSS
+  about 12.0 GiB). Still needs the swap file; per-voivodeship split not done.
+- Left: "Centro città" (street field) and "Elenco" (List button) untranslated; level 1–2
+  factory POI labels without Polish letters (KOSCIOL SW. KRZYSZTOFA); country names without
+  slots (SLOWACJA).
