@@ -4159,7 +4159,7 @@ No hardware is available now (L5). Planning tasks are open; tests wait. L4 (full
   - Claims: C-10460–C-10469
 
 - [ ] **M6.28 — Self-locking map card: an update-mode locker in place of PRGUpdate.exe**
-  - Status: open · Owner: — · Critical: no · Pair: solo
+  - Status: in progress · Owner: claude/project-thread-9edbu6 · Critical: no · Pair: solo
   - Depends: M2.31
   - Goal: a map card that a second car locks to itself with its own PIN on first use (C-10655): a small SH-4 CE program, built with CeGCC like LeafSDTools, replacing `PRGUpdate.exe` in both B banks of the card; it reads PROD `+0x100` from `FMD1:` block 5, sends SET_PWD to `DSK1:`, checks it, calls `CApi_SetBootMode(0)` and shows "turn the car off and on".
   - Precheck: the card build reproduces a stock B bank byte-identically before the swap.
