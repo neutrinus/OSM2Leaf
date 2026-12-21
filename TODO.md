@@ -1237,6 +1237,18 @@
   - Falsifier: a code path rejects a card whose line 6 breaks the rule while lines 1–3 are intact.
   - Claims: C-10440–C-10449
 
+- [x] **M2.31 — Deliver a map card to a second car without locking it first**
+  - Status: done · Owner: claude/project-thread-9edbu6 · Critical: no · Pair: solo
+  - Depends: M2.25, M2.29
+  - Goal: Marek wants to give his father (also a 2011–2012 Leaf) an OSM map card without knowing that unit's PIN and without the Pico CMD42 station; find how Nissan delivered matched cards and which firmware path, if any, locks a blank map card to the unit.
+  - Precheck: `python3 tools/cerom.py --image-start 0x3e00200 IMG256 modules | grep PRGUpdate` lists the module.
+  - Scope: every SET_PWD (`0x80032014`) literal in images A/B/C, `PRGUpdate.exe` SecurityCheck/SecurityLock, LeafSDTools source, Nissan bulletins; static only.
+  - Done when: an EXP that names every path that sets a password on the map card (with VAs and conditions), the Nissan procedure with sources, and ranked delivery options; claims.
+  - Stop: one session; no PIN, serial or vendor bytes committed.
+  - Falsifier: a normal-mode path that sends SET_PWD to `DSK1:` on a card with no password.
+  - Claims: C-10653–C-10659, C-10700–C-10702
+  - Result: EXP-2026-12-21-M2.31-map-card-delivery-lock; ZE0 cards were matched per unit by Clarion; firmware locks the map card only on a unit with no PIN (PRGUpdate SecurityCheck → SecurityLock on DSK1:); proposed self-locking card = update-mode locker in the card's B banks (M6.28)
+
 ## M3 — Reader contract
 
 - [x] **M3.2b — Find the `.cmp` chunk reader by walking up from `inflate`**
@@ -4145,6 +4157,41 @@ No hardware is available now (L5). Planning tasks are open; tests wait. L4 (full
   - Stop: one session; no dump bytes committed.
   - Falsifier: the mark is not at block `0x38` under the C-5193 rule.
   - Claims: C-10460–C-10469
+
+- [ ] **M6.28 — Self-locking map card: an update-mode locker in place of PRGUpdate.exe**
+  - Status: in progress · Owner: claude/project-thread-9edbu6 · Critical: no · Pair: solo
+  - Depends: M2.31
+  - Goal: a map card that a second car locks to itself with its own PIN on first use (C-10655): a small SH-4 CE program, built with CeGCC like LeafSDTools, replacing `PRGUpdate.exe` in both B banks of the card; it reads PROD `+0x100` from `FMD1:` block 5, sends SET_PWD to `DSK1:`, checks it, calls `CApi_SetBootMode(0)` and shows "turn the car off and on".
+  - Precheck: the card build reproduces a stock B bank byte-identically before the swap.
+  - Scope: the locker source (GPLv3), a card-build step that puts it into both B banks, an L4 run on `-M ze0` with an unlocked card and the anonymous flash (TOFU off), then Marek's car with a spare card.
+  - Done when: L4: after the locker run and a reboot the boot unlock succeeds (`security_unlocked` markers) on a card that started with no password; then an L5 run in Marek's car; EXP; claims.
+  - Stop: two sessions; the PIN is never printed, logged or committed.
+  - Falsifier: SET_PWD on `DSK1:` from update mode fails, or the card is refused after the reboot.
+  - Claims: C-10660–C-10669
+
+- [x] **M6.29 — Service menu on an EU-based card in a US unit**
+  - Status: done · Owner: claude/project-thread-9edbu6 · Critical: no · Pair: solo
+  - Depends: M6.28
+  - Goal: find why the hidden System Diagnostic Menu (MAP ×3, POWER ×2, MAP) never opens on our EU-based cards in the owner's US car and only after several tries on the original card; fix it on the card.
+  - Done when: L4 on the owner's flash: the menu draws on the EU card; EXP; claims.
+  - Claims: C-10670–C-10679
+  - Result: EXP-2026-12-21-M6.29-service-menu-eu-card; EU DiagnosisCC.dll imports SYS_INF!SYS_DiagConnectTblClear, missing from the US NK1 → control not created, menu state with nothing drawn; tools/ze0_diagmenu.py renames it to SYS_DiagLogisNow → menu draws (L4). Keys must fit in ~6 s; BACK reboots the unit. L5 open.
+
+- [x] **M6.30 — Unlock the map card from Settings (Initialise SD card retargeted)**
+  - Status: done · Owner: claude/project-thread-9edbu6 · Critical: no · Pair: solo
+  - Depends: M6.28, M2.29
+  - Goal: the owner of a self-locked card can clear its password from the car's own menu, to use the card elsewhere (owner, 2026-12-21: "Możesz podmienić ten kod i tyle", "A dasz radę zmienić jej nazwę?").
+  - Done when: L4: the menu item clears the map card's password (CMD42 CLR_PWD on slot B) and writes nothing else; renamed texts shown; EXP; claims.
+  - Claims: C-10680–C-10689
+  - Result: EXP-2026-12-21-M6.30-unlock-from-settings; tools/ze0_mapcard_unlock.py (4 changes in EU Navi.exe: DSK8:→DSK1:, slot-A check and its flag skipped, zero-fill/format skipped) + skins/mapcard-unlock texts; L4: CLR_PWD sent, INITCOMP, a second run fails (no password left). L5 open.
+
+- [x] **M6.31 — Can a car with no working map card be bootstrapped by software?**
+  - Status: done · Owner: claude/project-thread-9edbu6 · Critical: no · Pair: solo
+  - Depends: M6.28
+  - Goal: trace the no-card path (owner, 2026-12-21: "prześledź dalej ścieżkę bez oryginalnej karty"): is there a software-only way into Software Update mode on a unit whose only card is missing/unlocked/foreign?
+  - Done when: the boot-flag gate and the card update files (PRODUCT.INF/BMF/STOOL) are placed in the flow; EXP with the verdict and the paths that do work; claims; owner doc.
+  - Claims: C-10690–C-10699
+  - Result: EXP-2026-12-21-M6.31-no-map-card (negative + the working paths); docs/hardware/no-map-card.md. No software path: update files are read only by the EH kernel, which runs only after boot flag=update, set only from a booting card. Works: borrow a card locked to the car, or read the PIN over the serial monitor / set the flag by hardware.
 
 ## M7 — Scale and release (later)
 

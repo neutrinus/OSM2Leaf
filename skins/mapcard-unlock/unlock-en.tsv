@@ -1,0 +1,7 @@
+10	53	Unlock Map SD Card
+8	47	Unlock the map SD card (slot B) so it can be used in another car.  After the next start the maps will not run in this car.  Touch OK to unlock.
+8	48	Unlocking.  Do not turn the power off.
+8	49	Reading of the map SD card failed.
+8	50	Unlock failed.
+8	51	Map SD card unlocked.  It can now be used in another car.
+8	52	Unlock failed.  The card may already be unlocked.

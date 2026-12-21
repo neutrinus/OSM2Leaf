@@ -39,6 +39,7 @@ own unit.
 | 1 | unit | back up the flash and `SRAM` | LeafSDTools |
 | 2 | PC | read the unit's map code and build name | `card_mapcode.py unit` |
 | 3 | PC | consent skip on the EU card (optional) | `ze0_consent.py` |
+| 3b | PC | service menu on the EU card | `ze0_diagmenu.py` |
 | 4 | PC | US `Audio.exe` transplanted into the EU card | `audio_transplant.py` |
 | 5 | PC | FM radio: US radio control under the EU skin | `rbds_eu_skin.py` |
 | 6 | PC | map code and build name on the EU card | `card_mapcode.py set` |
@@ -131,6 +132,23 @@ tuner keeps the US raster (odd tenths, M1.67). Languages were not checked.
    copy's SUM4 (EXP-2026-11-24-M8.C1p-eu-consent-l4). A card patched with a
    version before 2026-11-24 fails `verify`, so run `patch` again on it. The
    LeafSDTools Companion consent patch does not fit 2011 cards.
+
+   **3b. Service menu.** Without this the hidden System Diagnostic Menu
+   never shows on an EU card in a US unit: the EU `DiagnosisCC.dll` imports
+   `SYS_INF!SYS_DiagConnectTblClear`, which the US NK1 does not export, so
+   the menu control is never created and the key sequence leaves the map on
+   screen (EXP-2026-12-21-M6.29-service-menu-eu-card). The patch renames
+   that one import to `SYS_DiagLogisNow` in both copies of image A and fixes
+   SUM4:
+
+   ```bash
+   python3 tools/ze0_diagmenu.py patch eu_card.img --in-place
+   python3 tools/ze0_diagmenu.py verify eu_card.img    # verify: PASS
+   ```
+
+   To open the menu, press MAP, MAP, MAP, POWER (audio), POWER, MAP so that
+   all six presses fit in about 5 s; slower presses are ignored. BACK in the
+   menu restarts the unit.
 
 4. **Audio.** The EU `Audio.exe` opens the RDS tuner `TNR2:`, which a USA
    unit never starts. Without a patch the equalizer does not react. Use
