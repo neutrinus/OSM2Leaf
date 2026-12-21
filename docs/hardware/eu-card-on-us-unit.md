@@ -155,6 +155,20 @@ is only partly working (M1.58). Languages were not checked.
    microcontroller (bus address `0x27`); whether the USA microcontroller
    answers is the open car test. Use it on a card without the transplant.
 
+   The EU radio screen also needs its control `RDSCC.dll`, which the USA
+   unit's own registry (in the unit, not on the card) does not know (M1.66).
+   This patch gives it the identity of the US radio control, which that
+   registry does know. Run it on the same card (whole image, in place):
+
+   ```bash
+   python3 tools/rdscc_as_rbds.py show  eu_card.img
+   python3 tools/rdscc_as_rbds.py patch eu_card.img
+   ```
+
+   In the emulator, with both patches, microcontroller frames for the RDS
+   tuner show on the EU radio pop-up, the map's audio bar and the Status
+   screen. Do not use this card in a Euro unit.
+
 5. **Map code and build name.** Check the plan first, then patch:
 
    ```bash
