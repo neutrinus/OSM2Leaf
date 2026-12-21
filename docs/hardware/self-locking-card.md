@@ -59,6 +59,8 @@ If step 3 shows FAIL, put the old card back; nothing in the unit has changed.
 
 ## Unlocking later
 
+A step-by-step guide for owners is in `unlock-map-card.md`.
+
 Easiest: Settings > Other > **Unlock Map SD Card** > OK. This is the
 factory item "Initialisation of Map SD Memory Card" with its code pointed at
 the map card: it clears the card's password with the car's own PIN and
