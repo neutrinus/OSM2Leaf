@@ -1237,8 +1237,8 @@
   - Falsifier: a code path rejects a card whose line 6 breaks the rule while lines 1–3 are intact.
   - Claims: C-10440–C-10449
 
-- [ ] **M2.31 — Deliver a map card to a second car without locking it first**
-  - Status: in progress · Owner: claude/project-thread-9edbu6 · Critical: no · Pair: solo
+- [x] **M2.31 — Deliver a map card to a second car without locking it first**
+  - Status: done · Owner: claude/project-thread-9edbu6 · Critical: no · Pair: solo
   - Depends: M2.25, M2.29
   - Goal: Marek wants to give his father (also a 2011–2012 Leaf) an OSM map card without knowing that unit's PIN and without the Pico CMD42 station; find how Nissan delivered matched cards and which firmware path, if any, locks a blank map card to the unit.
   - Precheck: `python3 tools/cerom.py --image-start 0x3e00200 IMG256 modules | grep PRGUpdate` lists the module.
@@ -1247,6 +1247,7 @@
   - Stop: one session; no PIN, serial or vendor bytes committed.
   - Falsifier: a normal-mode path that sends SET_PWD to `DSK1:` on a card with no password.
   - Claims: C-10650–C-10659
+  - Result: EXP-2026-12-21-M2.31-map-card-delivery-lock; ZE0 cards were matched per unit by Clarion; firmware locks the map card only on a unit with no PIN (PRGUpdate SecurityCheck → SecurityLock on DSK1:); proposed self-locking card = update-mode locker in the card's B banks (M6.28)
 
 ## M3 — Reader contract
 
