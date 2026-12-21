@@ -4169,6 +4169,14 @@ No hardware is available now (L5). Planning tasks are open; tests wait. L4 (full
   - Falsifier: SET_PWD on `DSK1:` from update mode fails, or the card is refused after the reboot.
   - Claims: C-10660–C-10669
 
+- [x] **M6.29 — Service menu on an EU-based card in a US unit**
+  - Status: done · Owner: claude/project-thread-9edbu6 · Critical: no · Pair: solo
+  - Depends: M6.28
+  - Goal: find why the hidden System Diagnostic Menu (MAP ×3, POWER ×2, MAP) never opens on our EU-based cards in the owner's US car and only after several tries on the original card; fix it on the card.
+  - Done when: L4 on the owner's flash: the menu draws on the EU card; EXP; claims.
+  - Claims: C-10670–C-10679
+  - Result: EXP-2026-12-21-M6.29-service-menu-eu-card; EU DiagnosisCC.dll imports SYS_INF!SYS_DiagConnectTblClear, missing from the US NK1 → control not created, menu state with nothing drawn; tools/ze0_diagmenu.py renames it to SYS_DiagLogisNow → menu draws (L4). Keys must fit in ~6 s; BACK reboots the unit. L5 open.
+
 ## M7 — Scale and release (later)
 
 - [x] **M7.1** Full Dolnośląskie run, size budget.

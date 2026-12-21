@@ -49,7 +49,8 @@ car** (Marek, 2026-12-21: on by default). Only the two banks change.
 
 1. With the car's current, working card in slot B: on the map, MAP ×3,
    POWER ×2, MAP → Confirmation/Adjustment → Software Update → start. The unit
-   restarts.
+   restarts. Press the six keys quickly: all of them must fit in
+   about 5 s, or the menu does not open (EXP-2026-12-21-M6.29).
 2. At the YES/NO prompt, take the old card out and put the new card in slot B.
 3. Ignition off and on. MAP CARD LOCK appears and locks the card after 10 s.
 4. Ignition off and on again: the maps start.
@@ -61,6 +62,10 @@ If step 3 shows FAIL, put the old card back; nothing in the unit has changed.
 Enter Software Update from the service menu while the locked card is in the
 car (the card itself starts update mode), press UNLOCK, cycle the ignition.
 The card can then be rewritten or locked in another car.
+
+An EU-based card in a US unit shows the service menu only if it was
+prepared with `tools/ze0_diagmenu.py patch` (docs/hardware/eu-card-on-us-unit.md
+step 3b); without it the key sequence leaves the map on screen.
 
 ## Open
 
