@@ -9,9 +9,14 @@ Three things you can do with this repository today:
 
 | | What you get | Tested |
 | --- | --- | --- |
-| [1. EU maps on a US Leaf](#1-eu-maps-on-a-us-leaf) | A US 2011–2012 unit boots an EU map card: European map, routes, GPS position | **in a car** (US unit in Wrocław, 2026-11-24) |
-| [2. Your own theme](#2-your-own-theme) | New menu skin, boot animation, map icons, car mark (a ready green "terminal" theme is included) | emulator |
-| [3. Polish instead of Italian](#3-polish-instead-of-italian) | Polish menus, country names and guidance voice in the Italian language slot | emulator |
+| [1. EU maps on a US Leaf](#1-eu-maps-on-a-us-leaf) | A US 2011–2012 unit boots an EU map card: European map, routes, GPS position, FM radio | **in a car** (US unit in Wrocław, 2026-11-24; radio 2026-12-21) |
+| [2. Your own theme](#2-your-own-theme) | New menu skin, boot animation, map icons, car mark (a ready green "terminal" theme is included) | **in a car** (2026-12-21) |
+| [3. Polish instead of Italian](#3-polish-instead-of-italian) | Polish menus, country names and guidance voice in the Italian language slot | **in a car**: menus (2026-12-21); voice: emulator |
+| [OSM maps of Poland](#other-things-in-this-repository) | Today's roads, addresses, POI, chargers, cameras and background of Poland from OpenStreetMap, built with osm2clarion | **in a car** (2026-12-21) |
+
+**All of it together works in a car** (2026-12-21, Marek's US QY7200ND): the
+Poland OSM card from osm2clarion, the green theme, the Polish menus and
+Polish letters on the map, and FM radio (odd tenths only, see feature 1).
 
 ![The green grid theme: main MENU of the unit in leaf-hu-emulator](docs/img/readme/green-grid-menu.png)
 
@@ -153,9 +158,9 @@ microcontroller).
 [H152](docs/experiments/EXP-2026-12-18-H152-skin-recolour.md),
 [H153](docs/experiments/EXP-2026-12-18-H153-opening-animation.md),
 [H154](docs/experiments/EXP-2026-12-18-H154-map-icons-arrows.md),
-[H157](docs/experiments/EXP-2026-12-18-H157-safety-cameras-leaf-mark.md)).
-Not yet confirmed in a car. The emulator does not draw the car mark on the
-map, so the car mark was checked only as pictures and by a clean boot.
+[H157](docs/experiments/EXP-2026-12-18-H157-safety-cameras-leaf-mark.md)),
+and the theme works in a car (2026-12-21, together with the Poland OSM card
+and the Polish menus).
 
 **You need:** a card image (EU or US 2011), Python 3 with Pillow.
 
@@ -226,7 +231,8 @@ with a US unit's flash (EXP
 [H155](docs/experiments/EXP-2026-12-18-H155-polish-ui-english-voice.md),
 [H156](docs/experiments/EXP-2026-12-18-H156-polish-guidance-voice.md),
 [H160](docs/experiments/EXP-2026-12-19-H160-old-elements-poland.md)).
-Not yet in a car. The language switch takes about 50 s.
+The Polish menus and Polish letters on the map work in a car (2026-12-21);
+the voices are checked in the emulator only. The language switch takes about 50 s.
 
 **You need:** an EU 2011 card image (the texts are mapped to the EU skin's seven language blocks; the US card was not tried), Python 3;
 for the Polish voice also Python 3.10+, `piper-tts` and a Piper `pl_PL` voice.
@@ -320,9 +326,15 @@ can (next section).
 ## Other things in this repository
 
 - **OSM maps of Poland** (or other countries): built with
-  [neutrinus/osm2clarion](https://github.com/neutrinus/osm2clarion), a fork
-  of [albertbm/osm2clarion](https://github.com/albertbm/osm2clarion). The
-  generator that lived here was removed on 2026-11-25.
+  [albertbm/osm2clarion](https://github.com/albertbm/osm2clarion) and its
+  `profiles/poland.toml`; the Poland work (area tree from OSM, Polish letters
+  on the map and in the lists, background, border, cameras, chargers, map
+  icons) is merged there. The fork
+  [neutrinus/osm2clarion](https://github.com/neutrinus/osm2clarion) adds only
+  what needs this repository's card patches: chain badges and fuel stations
+  on the map (`skins/green-grid/chain-badges/`, `tools/landmark_kinds.py`), and
+  the Polish names for the Italian slot. The card works in a car (2026-12-21).
+  The generator that lived here was removed on 2026-11-25.
 - **Emulator**: [neutrinus/leaf-hu-emulator](https://github.com/neutrinus/leaf-hu-emulator)
   (machine `clarion-qy7`) boots a card image with a unit flash, takes
   screenshots, taps the screen and records the voice. How to run a card:
