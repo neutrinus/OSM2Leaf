@@ -4177,6 +4177,14 @@ No hardware is available now (L5). Planning tasks are open; tests wait. L4 (full
   - Claims: C-10670–C-10679
   - Result: EXP-2026-12-21-M6.29-service-menu-eu-card; EU DiagnosisCC.dll imports SYS_INF!SYS_DiagConnectTblClear, missing from the US NK1 → control not created, menu state with nothing drawn; tools/ze0_diagmenu.py renames it to SYS_DiagLogisNow → menu draws (L4). Keys must fit in ~6 s; BACK reboots the unit. L5 open.
 
+- [x] **M6.30 — Unlock the map card from Settings (Initialise SD card retargeted)**
+  - Status: done · Owner: claude/project-thread-9edbu6 · Critical: no · Pair: solo
+  - Depends: M6.28, M2.29
+  - Goal: the owner of a self-locked card can clear its password from the car's own menu, to use the card elsewhere (owner, 2026-12-21: "Możesz podmienić ten kod i tyle", "A dasz radę zmienić jej nazwę?").
+  - Done when: L4: the menu item clears the map card's password (CMD42 CLR_PWD on slot B) and writes nothing else; renamed texts shown; EXP; claims.
+  - Claims: C-10680–C-10689
+  - Result: EXP-2026-12-21-M6.30-unlock-from-settings; tools/ze0_mapcard_unlock.py (4 changes in EU Navi.exe: DSK8:→DSK1:, slot-A check and its flag skipped, zero-fill/format skipped) + skins/mapcard-unlock texts; L4: CLR_PWD sent, INITCOMP, a second run fails (no password left). L5 open.
+
 ## M7 — Scale and release (later)
 
 - [x] **M7.1** Full Dolnośląskie run, size budget.

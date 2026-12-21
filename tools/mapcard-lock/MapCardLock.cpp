@@ -30,6 +30,7 @@
 #define IOCTL_SD_CLR_PWD 0x80032020 // 0x02
 
 #define AUTO_LOCK_SECONDS 10
+#define IDLE_EXIT_SECONDS 120
 
 enum { BTN_LOCK = 0, BTN_UNLOCK = 1, BTN_EXIT = 2, BTN_COUNT = 3 };
 static const char* kLabels[BTN_COUNT] = {"LOCK", "UNLOCK", "EXIT"};
@@ -109,14 +110,27 @@ static int ButtonAt(int x, int y) {
 	return -1;
 }
 
-// Waits for a button; after AUTO_LOCK_SECONDS without one, returns BTN_LOCK.
-static int ChooseAction() {
-	PrintToScreen(1, "This card locks itself to this car.\n");
-	PrintToScreen(1, "Karta zablokuje sie do tego auta.\n\n");
-	PrintToScreen(1, "LOCK starts in %d s / start za %d s\n", AUTO_LOCK_SECONDS, AUTO_LOCK_SECONDS);
+// Waits for a button. A card with no password locks itself after
+// AUTO_LOCK_SECONDS (the first-use path needs no touch). A card that already
+// carries this car's password is never changed without a touch: the screen
+// waits up to IDLE_EXIT_SECONDS for UNLOCK (or LOCK/EXIT), then exits with no
+// change, so a driver who came here only to unlock has time to read.
+static int ChooseAction(BOOL alreadyOurs) {
+	int seconds = alreadyOurs ? IDLE_EXIT_SECONDS : AUTO_LOCK_SECONDS;
+	if (alreadyOurs) {
+		PrintToScreen(1, "This card is locked to this car.\n");
+		PrintToScreen(1, "Karta jest zablokowana do tego auta.\n\n");
+		PrintToScreen(1, "UNLOCK frees it for another use.\n");
+		PrintToScreen(1, "UNLOCK odblokuje ja do innego uzycia.\n");
+		PrintToScreen(1, "No touch in %d s: no change / bez zmian\n", seconds);
+	} else {
+		PrintToScreen(1, "This card locks itself to this car.\n");
+		PrintToScreen(1, "Karta zablokuje sie do tego auta.\n\n");
+		PrintToScreen(1, "LOCK starts in %d s / start za %d s\n", seconds, seconds);
+	}
 	RenderButtons();
 	int chosen = -1;
-	for (int s = 0; s < AUTO_LOCK_SECONDS * 10 && chosen < 0; s++) {
+	for (int s = 0; s < seconds * 10 && chosen < 0; s++) {
 		LCDTouchEvent* evt = WaitForTouch(100);
 		if (evt != NULL)
 			chosen = ButtonAt(evt->xCoord, evt->yCoord);
@@ -125,7 +139,9 @@ static int ChooseAction() {
 	}
 	WaitForScreenUntouch();
 	Sleep(100);
-	return chosen < 0 ? BTN_LOCK : chosen;
+	if (chosen >= 0)
+		return chosen;
+	return alreadyOurs ? BTN_EXIT : BTN_LOCK;
 }
 
 static BOOL DoLock(BYTE* pwd) {
@@ -182,7 +198,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrev, LPTSTR cmdLine, int sho
 			PrintToScreen(1, "Cannot read the unit password.\n");
 			PrintToScreen(1, "Brak hasla jednostki.\n");
 		} else {
-			switch (ChooseAction()) {
+			switch (ChooseAction(HasOurPassword(pwd))) {
 			case BTN_LOCK:
 				DoLock(pwd);
 				break;

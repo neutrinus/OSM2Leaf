@@ -59,9 +59,19 @@ If step 3 shows FAIL, put the old card back; nothing in the unit has changed.
 
 ## Unlocking later
 
-Enter Software Update from the service menu while the locked card is in the
-car (the card itself starts update mode), press UNLOCK, cycle the ignition.
-The card can then be rewritten or locked in another car.
+Easiest: Settings > Other > **Unlock Map SD Card** > OK. This is the
+factory item "Initialisation of Map SD Memory Card" with its code pointed at
+the map card: it clears the card's password with the car's own PIN and
+writes nothing else (`tools/ze0_mapcard_unlock.py patch CARD --in-place`, texts
+`skins/mapcard-unlock/`, EXP-2026-12-21-M6.30-unlock-from-settings). The maps
+keep running until the car is switched off; at the next start the unit shows
+"SD UNLOCK NG" and the card is free for another car or for rewriting.
+
+Other way: enter Software Update from the service menu while the locked card
+is in the car (the card itself starts update mode), press UNLOCK, cycle the
+ignition. On a card that is already locked to this car MapCardLock waits up
+to 120 s for a button and then exits with no change; only a card with no
+password locks itself after 10 s.
 
 An EU-based card in a US unit shows the service menu only if it was
 prepared with `tools/ze0_diagmenu.py patch` (docs/hardware/eu-card-on-us-unit.md
