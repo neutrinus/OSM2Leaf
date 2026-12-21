@@ -1246,7 +1246,7 @@
   - Done when: an EXP that names every path that sets a password on the map card (with VAs and conditions), the Nissan procedure with sources, and ranked delivery options; claims.
   - Stop: one session; no PIN, serial or vendor bytes committed.
   - Falsifier: a normal-mode path that sends SET_PWD to `DSK1:` on a card with no password.
-  - Claims: C-10650–C-10659
+  - Claims: C-10653–C-10659, C-10700–C-10702
   - Result: EXP-2026-12-21-M2.31-map-card-delivery-lock; ZE0 cards were matched per unit by Clarion; firmware locks the map card only on a unit with no PIN (PRGUpdate SecurityCheck → SecurityLock on DSK1:); proposed self-locking card = update-mode locker in the card's B banks (M6.28)
 
 ## M3 — Reader contract
