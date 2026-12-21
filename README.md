@@ -11,12 +11,13 @@ Three things you can do with this repository today:
 | --- | --- | --- |
 | [1. EU maps on a US Leaf](#1-eu-maps-on-a-us-leaf) | A US 2011–2012 unit boots an EU map card: European map, routes, GPS position, FM radio | **in a car** (US unit in Wrocław, 2026-11-24; radio 2026-12-21) |
 | [2. Your own theme](#2-your-own-theme) | New menu skin, boot animation, map icons, car mark (a ready green "terminal" theme is included) | **in a car** (2026-12-21) |
-| [3. Polish instead of Italian](#3-polish-instead-of-italian) | Polish menus, country names and guidance voice in the Italian language slot | **in a car**: menus (2026-12-21); voice: emulator |
+| [3. Polish instead of Italian](#3-polish-instead-of-italian) | Polish menus, country names and guidance voice in the Italian language slot | **in a car** (2026-12-21): menus and the Polish voice |
 | [OSM maps of Poland](#other-things-in-this-repository) | Today's roads, addresses, POI, chargers, cameras and background of Poland from OpenStreetMap, built with osm2clarion | **in a car** (2026-12-21) |
 
 **All of it together works in a car** (2026-12-21, Marek's US QY7200ND): the
-Poland OSM card from osm2clarion, the green theme, the Polish menus and
-Polish letters on the map, and FM radio (odd tenths only, see feature 1).
+Poland OSM card from osm2clarion, the green theme, the Polish menus,
+Polish letters on the map and the Polish guidance voice, FM radio (odd tenths
+only, see feature 1) and the service menu.
 
 ![The green grid theme: main MENU of the unit in leaf-hu-emulator](docs/img/readme/green-grid-menu.png)
 
@@ -81,7 +82,7 @@ key beeps, Bluetooth. FM radio works since 2026-12-21 (car test 3,
 radio screen "FM", frequency, presets, station name (RDS PS). **Limits:**
 only odd tenths tune (the US tuner raster, fixed in the unit), the TUNE·SEEK
 buttons and the RDS menu entries (PTY, AF, REG, TA) do nothing, PTY stays
-empty, AM is untested. The service menu does not open. One unit has been tested; the guide reads
+empty, AM is untested. The service menu opens after `tools/ze0_diagmenu.py patch` (step e below; car, 2026-12-21). One unit has been tested; the guide reads
 the values from your own unit, so another NK1 build should work the same way.
 
 **You need:** the EU 2011 card image (or a card built from it, such as the
@@ -117,6 +118,11 @@ python3 tools/rbds_eu_skin.py show  card.img              # patched
 # d) your unit's map code and build name on the card
 python3 tools/card_mapcode.py set --image card.img --from-nk1 nand_XXXXXXXX_XXXXXXXX.bin --dry-run
 python3 tools/card_mapcode.py set --image card.img --from-nk1 nand_XXXXXXXX_XXXXXXXX.bin --in-place
+
+# e) service menu (optional): the EU DiagnosisCC.dll imports a function the US
+#    kernel lacks; open it with MAP x3, POWER x2, MAP within ~6 s
+python3 tools/ze0_diagmenu.py patch card.img --in-place
+python3 tools/ze0_diagmenu.py verify card.img             # PASS
 ```
 
 Then on the unit:
@@ -231,8 +237,9 @@ with a US unit's flash (EXP
 [H155](docs/experiments/EXP-2026-12-18-H155-polish-ui-english-voice.md),
 [H156](docs/experiments/EXP-2026-12-18-H156-polish-guidance-voice.md),
 [H160](docs/experiments/EXP-2026-12-19-H160-old-elements-poland.md)).
-The Polish menus and Polish letters on the map work in a car (2026-12-21);
-the voices are checked in the emulator only. The language switch takes about 50 s.
+The Polish menus, Polish letters on the map and the Polish voice work in a
+car (2026-12-21); the English voice in the Italian slot is checked in the
+emulator only. The language switch takes about 50 s.
 
 **You need:** an EU 2011 card image (the texts are mapped to the EU skin's seven language blocks; the US card was not tried), Python 3;
 for the Polish voice also Python 3.10+, `piper-tts` and a Piper `pl_PL` voice.
