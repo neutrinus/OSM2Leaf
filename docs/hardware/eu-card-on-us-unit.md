@@ -157,9 +157,13 @@ is only partly working (M1.58). Languages were not checked.
    `rdscc_as_rbds.py` (the M1.65/M1.66 attempt for the RDS address) on this
    card. Run it after the skin tools (it changes one CLSID string in the
    skin in place). In the emulator FM·AM opens the EU radio screen titled
-   "FM" and the frequency follows the tuner; the station name, AM and the
-   map pop-up text are the open car test. Do not use this card in a
-   Euro unit.
+   "FM", the frequency follows the tuner (USA frames, e.g. 98.7 MHz),
+   presets 1–6 recall, Menu and Info open, and the skin logs no
+   `80020003`. Open for the car: station name, AM, map pop-up text; the
+   bezel TUNE/SEEK is expected **not** to tune (the EU skin does not call
+   the radio control for an RBDS source, EXP M1.67 O14). A card built with
+   the first version of the tool (before 2026-12-21 evening) multiplied
+   the frequency by 10: rebuild it. Do not use this card in a Euro unit.
 
 5. **Map code and build name.** Check the plan first, then patch:
 

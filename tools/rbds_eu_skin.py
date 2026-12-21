@@ -36,14 +36,19 @@ Image A, both copies, on a card that already has the US ``Audio.exe``
   ``GetAnticipationBandInfo`` answer 0 for FM and 1 for AM (by the unit
   getter; ``RDSCC`` answers 0 for FM), the last two through the records and
   slots of ``ExecuteSeekUpDown`` and ``GetCurrentPtyStatus``;
-* SH-4 routines after the code (the code section grows to ``0xb000``
-  inside the old ``RDSCC`` slot) replace ``GetCurrentFreq``/``GetPresetFreq``
-  in both vtables: they call the original getters and multiply by 10 when
-  the unit getter says MHz (2), because ``RBDS_CC`` gives FM in 100 kHz and
-  the EU skin formats 10 kHz; ``GetCurrentFreq`` also fires
-  ``NotifyCurrentBand`` when the band differs from the last one it saw (one
-  word added to ``.data``), which ``RBDS_CC`` never does, so the screen
-  title shows "FM";
+* an SH-4 routine after the code (the code section grows to ``0xb000``
+  inside the old ``RDSCC`` slot) replaces ``GetCurrentFreq`` in both
+  vtables: it calls the original getter and fires ``NotifyCurrentBand``
+  when the band differs from the last one it saw (one word added to
+  ``.data``), which ``RBDS_CC`` never does, so the screen title shows "FM".
+  The frequency itself is passed on unchanged: with the frames of a USA
+  micom (BCD 10 kHz, ``98 70`` = 98.7 MHz, the format the US skin shows
+  right) ``RBDS_CC`` gives FM in 10 kHz, the unit the EU skin formats;
+* ``IDispatch::Invoke`` (both vtables) goes through a wrapper: when
+  ``RBDS_CC`` answers ``DISP_E_MEMBERNOTFOUND`` for an ``IRDSCtrl`` ``Get*``
+  member (TA, AF, REG, PTY, preset names, station list, ...), it returns
+  ``S_OK`` with 0 or an empty string, so the skin's scripts are not cut
+  short; ``Execute*`` members keep the error;
 * the event names fired by ``RBDS_CC`` become the ``RDSCC`` ones:
   ``NOTIFY_CURRENT_FREQ``/``NOTIFY_RADIOTEXT_UPDATE`` -> ``NotifyCurrentFreq``
   (on that event the skin reads frequency, unit and station name),
@@ -108,7 +113,7 @@ def movl_pc(reg, at, lit):
 
 
 # GetCurrentFreq: r4 = this, r5 = out; inner = *(this + 0xb8).
-# f = inner->vt[98](); unit = inner->vt[99](); MHz (2) -> f *= 10; *out = f.
+# *out = inner->vt[98](); unit = inner->vt[99]().
 # band code = 1 (MHz, FM) or 2 (kHz, AM); when it differs from LAST_BAND, store it and fire
 # NotifyCurrentBand so the EU skin reads the band (title, map pop-up). r8..r11 saved.
 def routine_freq():
@@ -116,10 +121,9 @@ def routine_freq():
             " 6853 6b43 e3b8 633c 6043 093e"          # r8 = out, r11 = this, r9 = inner
             " 6493 6042 e362 4308 033e 430b 0009 6a03"  # r10 = inner->vt[98](inner)
             " 6493 6042 e363 4308 033e 430b 0009"     # r0 = unit
-            " 8802 0029 6903 2008 8903"               # r9 = (unit == 2); skip x10 if not
-            " 61a3 4a08 3a1c 4a00 28a2"               # r10 *= 10; *out = r10
+            " 8802 0029 6903 28a2"                    # r9 = (unit == 2); *out = r10
             " e002 3098").split()                     # r0 = 2 - r9 (band code)
-    n = len(head)                                     # 39 halfwords so far
+    n = len(head)
     body = [None, "6212 3200 8908 2102 64b3 e3a8 633c 343c", None, None,
             "430b 0009 7f10 4f26 6bf6 6af6 69f6 68f6 000b e000"]
     count = n + 1 + 8 + 2 + 10
@@ -133,41 +137,113 @@ def routine_freq():
 
 
 ROUTINE_FREQ = routine_freq()
-# Preset getter: r4 = this, r5 = index, r6 = out; vt[100]/vt[101] take (inner, index).
-ROUTINE_PRESET = words(
-    "2f86 2f96 2fa6 2fb6 4f22 7ff0"
-    " 6863 6b53 e3b8 633c 6043 093e"  # r8 = out, r11 = index, r9 = inner
-    " 6493 65b3 6042 e364 4308 033e 430b 0009 6a03"
-    " 6493 65b3 6042 e365 4308 033e 430b 0009"
-    " 8802 8b03 61a3 4a08 3a1c 4a00"
-    " 28a2 7f10 4f26 6bf6 6af6 69f6 68f6 000b e000")
 ROUTINE_ZERO = words("e000 2502 000b e000")   # *out = 0; return S_OK
 # Band getter for the EU skin: RDSCC answers 0 for FM (GetCurrentBand, GetAnticipationBand,
 # GetAnticipationBandInfo, measured with gdb); here 0 when the unit is MHz, else 1.
 ROUTINE_BAND = words("2f86 4f22 7ff0 6853 e3b8 633c 6043 043e"
                      " 6042 e363 4308 033e 430b 0009 8802 0029 ca01 2802"
                      " 7f10 4f26 68f6 000b e000")
-CAVE_PRESET = CAVE + len(ROUTINE_FREQ) + 12
-CAVE_ZERO = (CAVE_PRESET + len(ROUTINE_PRESET) + 3) & ~3
+CAVE_ZERO = (CAVE + len(ROUTINE_FREQ) + 12 + 3) & ~3
 CAVE_BAND = (CAVE_ZERO + len(ROUTINE_ZERO) + 3) & ~3
 NAME_AT = (CAVE_BAND + len(ROUTINE_BAND) + 3) & ~3
-CAVE_END = NAME_AT + 2 * len(BAND_EVENT) + 2
+INVOKE = 0x035A6E74                   # RBDS_CC IDispatch::Invoke (vtable slot 6)
+DISP_E_MEMBERNOTFOUND = 0x80020003
+TABLE_LEN = 0x50                      # IRDSCtrl DISPIDs 0x00..0x4f
+BSTR_GETTERS = ("GetTunerText", "GetCurrentPsName", "GetPresetName", "GetStationList", "GetPICodeString")
+
+
+def assemble(src, lits):
+    """Tiny SH-4 assembler for the routines below: hex words, ``L:name`` labels, ``bt``/``bf``/``bra``
+    to a label, ``lit Rn name`` (mov.l @(disp,PC),Rn of a literal); literals follow the code."""
+    toks, flat, labels = src.split(), [], {}
+    it = iter(toks)
+    for t in it:
+        if t.startswith("L:"):
+            labels[t[2:]] = len(flat)
+        elif t in ("bt", "bf", "bra"):
+            flat.append((t, next(it)))
+        elif t == "lit":
+            flat.append((t, int(next(it)), next(it)))
+        else:
+            flat.append(int(t, 16))
+    if len(flat) % 2:
+        flat.append(0x0009)
+    names = [n for n, _ in lits]
+    out = []
+    for k, p in enumerate(flat):
+        if isinstance(p, int):
+            out.append(p)
+        elif p[0] == "lit":
+            d = (len(flat) * 2 + 4 * names.index(p[2]) - ((k * 2) & ~3) - 4) // 4
+            assert 0 <= d < 256
+            out.append(0xD000 | p[1] << 8 | d)
+        else:
+            d = (labels[p[1]] * 2 - (k * 2 + 4)) // 2
+            if p[0] == "bra":
+                assert -2048 <= d < 2048
+                out.append(0xA000 | (d & 0xFFF))
+            else:
+                assert 0 <= d < 128
+                out.append((0x8900 if p[0] == "bt" else 0x8B00) | d)
+    return b"".join(struct.pack("<H", w) for w in out) + b"".join(struct.pack("<I", v) for _, v in lits)
+
+
+CAVE_INVOKE = (NAME_AT + 2 * len(BAND_EVENT) + 2 + 3) & ~3
+# IDispatch::Invoke wrapper (both vtables, slot 6). The EU skin also asks for RDS-only getters
+# (TA, AF, REG, PTY, preset names, station list, ...); RBDS_CC answers DISP_E_MEMBERNOTFOUND
+# and a failed call can stop the skin's script. The wrapper calls the original Invoke with the
+# same arguments (r4-r7 and the five stack words) and, when it returns DISP_E_MEMBERNOTFOUND for
+# a DISPID whose TABLE byte is non-zero (an IRDSCtrl Get* member), stores that VARTYPE
+# (VT_I4 0 or VT_BSTR NULL) in *pVarResult and returns S_OK. Execute* members keep the error:
+# faking them leaves the skin waiting (station list update dialog never closes).
+INVOKE_SRC = """
+    2f86 2f96 4f22 7fdc                  # push r8, r9, pr; frame: 16 home + 5 stack arguments
+    61f3 7140                            # r1 = the caller's 5th argument (sp + 64)
+    6016 1f04 6016 1f05 6016 1f06 6903   # copy wFlags, pDispParams, pVarResult (r9 = pVarResult)
+    6016 1f07 6016 1f08 6853             # copy pExcepInfo, puArgErr; r8 = DISPID
+    lit 0 invoke 400b 0009               # r0 = Invoke(this, DISPID, riid, lcid, ...)
+    lit 1 notfound 3010 bf done          # any other result: return it
+    6303 6083 e150 3012 bt keep          # r3 = hr; DISPID >= TABLE_LEN: keep the error
+    lit 1 table 021c 622c 2228 bt keep   # r2 = TABLE[DISPID]; 0 (not a Get* member): keep
+    2998 bt ok 2921 e200 1922            # pVarResult: vt = r2, value = 0
+    L:ok e000 bra done 0009              # S_OK
+    L:keep 6033                          # r0 = hr
+    L:done 7f24 4f26 69f6 68f6 000b 0009
+"""
+
+
+def routine_invoke(table_at):
+    src = " ".join(line.split("#")[0] for line in INVOKE_SRC.splitlines())
+    return assemble(src, [("invoke", INVOKE), ("notfound", DISP_E_MEMBERNOTFOUND), ("table", table_at)])
+
+
+def invoke_table(rds):
+    """VARTYPE to fake per IRDSCtrl DISPID: VT_BSTR (8) / VT_I4 (3) for Get* members, else 0."""
+    t = bytearray(TABLE_LEN)
+    for nm, (memid, *_rest) in rds.items():
+        if nm.startswith("Get") and 0 <= memid < TABLE_LEN:
+            t[memid] = 8 if nm in BSTR_GETTERS else 3
+    return bytes(t)
+
+
+ROUTINE_INVOKE = routine_invoke(0)
+TABLE_AT = CAVE_INVOKE + len(ROUTINE_INVOKE)
+CAVE_END = TABLE_AT + TABLE_LEN
 # Vtable slots: (index, original function, new routine).  Type library members that need
 # a new identity: (host member, DISPID it takes, donor record shape); hosts are US-only
 # members the EU skin never calls, or GetCurrentPtyStatus, which it calls only on
 # NotifyCurrentStatus (never fired here).
 SLOTS = ((13, 0x035A81EC, CAVE),        # GetCurrentFreq
-         (15, 0x035A823C, CAVE_PRESET),  # GetPresetFreq
          (11, 0x035A81A4, CAVE_ZERO),    # ExecuteScan -> GetCurrentIntr stub
          (18, 0x035A82B4, CAVE_BAND),    # GetCurrentBand
          (8, 0x035A8144, CAVE_BAND),     # ExecuteSeekUpDown -> GetAnticipationBand
-         (21, 0x035A83AC, CAVE_BAND))    # GetCurrentPtyStatus -> GetAnticipationBandInfo
+         (21, 0x035A83AC, CAVE_BAND),    # GetCurrentPtyStatus -> GetAnticipationBandInfo
+         (6, INVOKE, CAVE_INVOKE))        # IDispatch::Invoke -> wrapper
 RETYPE = (("ExecuteScan", "GetCurrentIntr"), ("ExecuteSeekUpDown", "GetAnticipationBand"),
           ("GetCurrentPtyStatus", "GetAnticipationBandInfo"))
 DONOR = "GetCurrentPresetChannel"       # one [out, retval] long*
-# First 16 bytes of the original getters: the patch relies on their shape.
+# First 32 bytes of the original frequency getter: the patch relies on its shape.
 ORIG_FREQ = words("2f86 4f22 7ff0 6853 e3b8 6043 633c 043e e362 4308 6042 033e 430b 0009 2802 7f10")
-ORIG_PRESET = words("2f86 4f22 7ff0 6863 e3b8 6043 633c 043e e364 4308 6042 033e 430b 0009 2802 7f10")
 
 
 # --- MSFT type library (the subset the patch needs) -------------------------
@@ -245,8 +321,8 @@ def us_module(us):
     for vt in VTABLES:
         if any(u32(cb, rel(vt) + 4 * idx) != fn for idx, fn, _ in SLOTS):
             raise SystemExit("rbds_eu_skin: US vtable 0x%x is not the expected one" % vt)
-    if cb[rel(SLOTS[0][1]):rel(SLOTS[0][1]) + 32] != ORIG_FREQ or cb[rel(SLOTS[1][1]):rel(SLOTS[1][1]) + 32] != ORIG_PRESET:
-        raise SystemExit("rbds_eu_skin: US getters are not the expected code")
+    if cb[rel(SLOTS[0][1]):rel(SLOTS[0][1]) + 32] != ORIG_FREQ:
+        raise SystemExit("rbds_eu_skin: US frequency getter is not the expected code")
     if cb[rel(CAVE):US_CODE["psize"]].strip(b"\0"):
         raise SystemExit("rbds_eu_skin: US code padding is not empty")
     e32 = bytes(us[ru.va2file(mu["e32"]):ru.va2file(mu["e32"]) + E32_SIZE])
@@ -311,8 +387,9 @@ def build(eu, us):
         lit = CAVE + len(ROUTINE_FREQ)
         img[code_at(CAVE):code_at(lit)] = ROUTINE_FREQ
         img[code_at(lit):code_at(lit) + 12] = struct.pack("<III", LAST_BAND, NAME_AT, FIRE)
-        for va, blob in ((CAVE_PRESET, ROUTINE_PRESET), (CAVE_ZERO, ROUTINE_ZERO), (CAVE_BAND, ROUTINE_BAND),
-                         (NAME_AT, BAND_EVENT.encode("utf-16-le") + b"\0\0")):
+        for va, blob in ((CAVE_ZERO, ROUTINE_ZERO), (CAVE_BAND, ROUTINE_BAND),
+                         (NAME_AT, BAND_EVENT.encode("utf-16-le") + b"\0\0"),
+                         (CAVE_INVOKE, routine_invoke(TABLE_AT)), (TABLE_AT, invoke_table(rds))):
             img[code_at(va):code_at(va) + len(blob)] = blob
         for vt in VTABLES:
             for idx, _, routine in SLOTS:
@@ -443,20 +520,26 @@ def selftest():
     ops = dis(ROUTINE_FREQ, CAVE)                       # frequency + band event
     assert balanced(ops) and sum(o == "jsr @r3" for o in ops) == 3
     bts = [int(o.split()[1], 16) for o in ops if o.startswith("bt ")]
-    assert ops[(bts[0] - CAVE) // 2] == "mov.l r10,@r8"         # skip x10 lands on the store
-    assert ops[(bts[1] - CAVE) // 2] == "add #16,r15"           # same band -> epilogue
+    assert len(bts) == 1 and ops[(bts[0] - CAVE) // 2] == "add #16,r15"   # same band -> epilogue
     lits = [int(o.split("(")[1].split(",")[0], 16) for o in ops if o.startswith("mov.l @(0x")]
     assert lits == [CAVE + len(ROUTINE_FREQ) + 4 * i for i in range(3)], lits
     ok += 1
-    ops = dis(ROUTINE_PRESET, CAVE_PRESET)
-    bf = [int(o.split()[1], 16) for o in ops if o.startswith("bf ")][0]
-    assert balanced(ops) and ops[(bf - CAVE_PRESET) // 2] == "mov.l r10,@r8"
-    assert "mov #100,r3" in ops and "mov #101,r3" in ops
+    # the value is stored as the getter returned it (no scaling: USA frames are in 10 kHz)
+    assert ops.count("mov.l r10,@r8") == 1 and not any(o.endswith(",r10") and not o.startswith("mov.l @r15+") for o in ops[ops.index("mov r0,r10") + 1:])
+    assert SLOTS[0][0] == 13 and all(idx != 15 for idx, _, _ in SLOTS)     # GetPresetFreq untouched
     ok += 1
     assert dis(ROUTINE_ZERO, CAVE_ZERO) == ["mov #0,r0", "mov.l r0,@r5", "rts", "mov #0,r0"]
     ops = dis(ROUTINE_BAND, CAVE_BAND)
     assert balanced(ops) and ops[ops.index("cmp/eq #2,r0") + 1:ops.index("cmp/eq #2,r0") + 4] == \
         ["movt r0", "xor #0x01,r0", "mov.l r0,@r8"], ops
+    blob = routine_invoke(TABLE_AT)
+    ops = dis(blob[:-12], CAVE_INVOKE)
+    lit = lambda o: struct.unpack_from("<I", blob, int(o.split("(")[1].split(",")[0], 16) - CAVE_INVOKE)[0]
+    assert [lit(o) for o in ops if o.startswith("mov.l @(0x")] == [INVOKE, DISP_E_MEMBERNOTFOUND, TABLE_AT]
+    assert ops[:4] == ["mov.l r8,@-r15", "mov.l r9,@-r15", "sts.l pr,@-r15", "add #-36,r15"]
+    assert ops[-7:-2] == ["add #36,r15", "lds.l @r15+,pr", "mov.l @r15+,r9", "mov.l @r15+,r8", "rts"]
+    t = invoke_table({"GetTaStatus": (0x27,), "GetPresetName": (0x34,), "ExecuteAutoStore": (0x0e,)})
+    assert (t[0x27], t[0x34], t[0x0e], len(t)) == (3, 8, 0, TABLE_LEN)
     assert CAVE_END <= US_CODE["realaddr"] + CODE_MAX
     ok += 1
     rds = {"GetCurrentFreq": (0x1B, 0, 1), "GetCurrentPsName": (0x33, 0, 1), "ExecutePresetScan": (0xD, 0, 0)}
