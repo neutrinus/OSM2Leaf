@@ -1,0 +1,433 @@
+#!/usr/bin/env python3
+"""Run the US radio chain under the EU skin on a USA unit (M1.67).
+
+Why
+---
+On a USA unit the audio microcontroller reports the FM/AM tuner as the
+RBDS tuner, bus address ``0x67`` (EXP-2026-12-21-M1.67). SystemCC then
+activates the RBDS resource ``0x82000002`` and sends ``SYS_REQ_ACTIVATE`` to
+``MSG_PROCESS_RBDS``. The EU radio chain (``Audio.exe`` RDS queue +
+``RDSCC.dll``) waits for RDS ``0x27`` and never gets a frame: FM·AM does not
+open the radio screen and the status screen shows only "kHz" (car test
+2026-12-21). The US chain (``Audio.exe`` from the US card, brought in by
+``audio_transplant.py``, plus the US control ``RBDS_CC.dll``) does get the
+frames, but the EU skin drives the radio control through IDispatch with
+the ``RDSCC`` DISPIDs and listens for the ``RDSCC`` event names, so
+``RBDS_CC`` as shipped answers ``DISP_E_MEMBERNOTFOUND`` and fires events
+the skin does not know.
+
+What this tool changes
+----------------------
+Image A, both copies, on a card that already has the US ``Audio.exe``
+(``audio_transplant.py apply``) and a clean ``RDSCC.dll``:
+
+* the US ``RBDS_CC.dll`` sections are copied into the ``RDSCC.dll`` slots
+  (code, ``.pdata``-like section and resources in their own slots, the
+  small data section after the US resources inside the EU resource slot);
+  the TOC entry gets the US ``e32``/``o32``, size and the name
+  ``RBDS_CC.dll`` (the USA registry loads it by that name and CLSID);
+* in the copied type library every ``IRBDSCtl`` member that has an
+  ``IRDSCtrl`` twin (same name or a known alias, same argument count) gets
+  the ``IRDSCtrl`` DISPID; the rest move to ``0x100+`` so they cannot
+  collide;
+* ``GetCurrentIntr`` (RDS only, polled by the skin) answers 0 through a
+  stub that takes over the unused ``ExecuteScan`` record and vtable slot;
+* two small SH-4 routines in the code padding (``vsize`` raised to
+  ``psize``) replace ``GetCurrentFreq``/``GetPresetFreq`` in both
+  vtables: they call the original getters and multiply by 10 when the unit
+  getter says MHz (2), because ``RBDS_CC`` gives FM in 100 kHz and the EU
+  skin formats 10 kHz;
+* the event names fired by ``RBDS_CC`` become the ``RDSCC`` ones:
+  ``NOTIFY_CURRENT_FREQ``/``NOTIFY_RADIOTEXT_UPDATE`` -> ``NotifyCurrentFreq``
+  (on that event the skin reads frequency, unit and station name),
+  ``NOTIFY_PRESET_FREQ`` -> ``NotifyPresetFreq``,
+  ``NOTIFY_TUNE_STATUS`` -> ``NotifyTuneStatus``;
+* ``SUM4``; and in the skin the radio CLSID string RDS -> RBDS (as
+  ``rdscc_as_rbds.py`` does).
+
+Do not combine with ``rdscc_as_rbds.py`` or ``audio_rds_launch.py`` (they
+belong to the EU-chain attempt). The US module is pinned by size and by the
+bytes the patch relies on; anything else is refused.
+
+Usage::
+
+    rbds_eu_skin.py plan EU_CARD US_SRC        # no writes
+    rbds_eu_skin.py apply EU_CARD US_SRC       # in place, whole EU card
+    rbds_eu_skin.py show EU_CARD
+    rbds_eu_skin.py --selftest
+
+``US_SRC`` needs only the first 100 MiB of the US card. No vendor bytes are
+committed: the routines below are our own code, every vendor offset is
+checked against the expected instruction or pointer before it is written.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import struct
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cerom  # noqa: E402
+from audio_rds_launch import COPIES, HDR, NKOK_SUM4, READ, sum4, u32  # noqa: E402
+from audio_transplant import E32_SIZE, toc_entry  # noqa: E402
+from rdscc_as_rbds import CLSID, RBDS_NAME, RDS_NAME, SKIN_FROM, skin_hits, skin_str  # noqa: E402
+
+US_SIZE = 60416                       # RBDS_CC.dll of the US 2011 card (NBNI.147)
+US_CODE = dict(realaddr=0x035A1000, vsize=0xA324, psize=0xA400)
+VTABLES = (0x035A1590, 0x035A1DD0)    # IRBDSCtl vtables (two interfaces, same slots)
+VT_FREQ, VT_PRESET = 13, 15           # GetCurrentFreq, GetPresetFreq
+FN_FREQ, FN_PRESET = 0x035A81EC, 0x035A823C
+CAVE = 0x035A1000 + US_CODE["vsize"]  # 0x035ab324, code padding up to psize
+ALIAS = {"GetCurrentStationName": "GetCurrentPsName", "ExecutePchUpDown": "ExecutePresetUpDown",
+         "GetCurrentPresetChannel": "GetCurrentPsChannel"}
+EVENTS = (("NOTIFY_CURRENT_FREQ", "NotifyCurrentFreq"), ("NOTIFY_PRESET_FREQ", "NotifyPresetFreq"),
+          ("NOTIFY_TUNE_STATUS", "NotifyTuneStatus"), ("NOTIFY_RADIOTEXT_UPDATE", "NotifyCurrentFreq"))
+
+
+def words(text):
+    return b"".join(struct.pack("<H", int(w, 16)) for w in text.split())
+
+
+# Original getter: r4 = this, r5 = out; inner = *(this + 0xb8); r0 = inner->vt[98]()
+# then unit = inner->vt[99](); if unit == 2 (MHz): r0 *= 10.  r8..r10 saved.
+ROUTINE_FREQ = words(
+    "2f86 2f96 2fa6 4f22 7ff0"        # push r8 r9 r10 pr; 16 B arg area
+    " 6853 e3b8 633c 6043 093e"       # r8 = out; r9 = *(this + 0xb8)
+    " 6493 6042 e362 4308 033e 430b 0009 6a03"   # r10 = inner->vt[98](inner)
+    " 6493 6042 e363 4308 033e 430b 0009"        # r0 = inner->vt[99](inner)
+    " 8802 8b03 61a3 4a08 3a1c 4a00"  # if r0 == 2: r10 *= 10
+    " 28a2 7f10 4f26 6af6 69f6 68f6 000b e000")  # *out = r10; return S_OK
+# Preset getter: r4 = this, r5 = index, r6 = out; vt[100]/vt[101] take (inner, index).
+ROUTINE_PRESET = words(
+    "2f86 2f96 2fa6 2fb6 4f22 7ff0"
+    " 6863 6b53 e3b8 633c 6043 093e"  # r8 = out, r11 = index, r9 = inner
+    " 6493 65b3 6042 e364 4308 033e 430b 0009 6a03"
+    " 6493 65b3 6042 e365 4308 033e 430b 0009"
+    " 8802 8b03 61a3 4a08 3a1c 4a00"
+    " 28a2 7f10 4f26 6bf6 6af6 69f6 68f6 000b e000")
+CAVE_PRESET = (CAVE + len(ROUTINE_FREQ) + 3) & ~3
+# GetCurrentIntr (RDS only) is polled by the skin on the map and on every frequency
+# event; it gets a stub that answers 0 ("no interrupt"). The stub takes the type
+# library record and vtable slot of ExecuteScan (US-only, never called by the EU skin)
+# with the record shape of GetCurrentPresetChannel (one [out, retval] long*).
+STUB_FOR, STUB_HOST, STUB_DONOR, VT_HOST, FN_HOST = ("GetCurrentIntr", "ExecuteScan",
+                                                     "GetCurrentPresetChannel", 11, 0x035A81A4)
+ROUTINE_ZERO = words("e000 2502 000b e000")   # *out = 0; return S_OK
+CAVE_ZERO = (CAVE_PRESET + len(ROUTINE_PRESET) + 3) & ~3
+# First 16 bytes of the original getters: the patch relies on their shape.
+ORIG_FREQ = words("2f86 4f22 7ff0 6853 e3b8 6043 633c 043e e362 4308 6042 033e 430b 0009 2802 7f10")
+ORIG_PRESET = words("2f86 4f22 7ff0 6863 e3b8 6043 633c 043e e364 4308 6042 033e 430b 0009 2802 7f10")
+
+
+# --- MSFT type library (the subset the patch needs) -------------------------
+def typelib(data, base):
+    """{interface: {member: (memid, memid_offset, nargs, record_offset, record_size)}} at ``base``."""
+    if data[base:base + 4] != b"MSFT":
+        raise SystemExit("rbds_eu_skin: no MSFT type library at 0x%x" % base)
+    varflags, nti = u32(data, base + 0x14), u32(data, base + 0x20)
+    off = 0x54 + (4 if varflags & 0x100 else 0)
+    seg = [struct.unpack_from("<iiii", data, base + off + 4 * nti + 16 * i) for i in range(15)]
+    tinfo, names = seg[0][0], seg[7][0]
+
+    def name(o):
+        n = data[base + names + o + 8]
+        return bytes(data[base + names + o + 12:base + names + o + 12 + n]).decode("latin-1")
+
+    out = {}
+    for i in range(nti):
+        t = base + tinfo + 0x64 * i
+        memoff = struct.unpack_from("<i", data, t + 4)[0]
+        cel = u32(data, t + 0x18)
+        nf, nv = cel & 0xFFFF, cel >> 16
+        members = {}
+        if nf:
+            m = base + memoff
+            ln = struct.unpack_from("<i", data, m)[0]
+            p, nargs, recs = m + 4, [], []
+            for _ in range(nf):
+                info = u32(data, p)
+                nargs.append(struct.unpack_from("<h", data, p + 0x14)[0])
+                recs.append((p, info & 0xFFFF))
+                p += info & 0xFFFF
+            ids = m + 4 + ln
+            for k in range(nf):
+                nm = name(struct.unpack_from("<i", data, ids + 4 * (nf + nv) + 4 * k)[0])
+                members[nm] = (struct.unpack_from("<i", data, ids + 4 * k)[0], ids + 4 * k, nargs[k]) + recs[k]
+        out[name(struct.unpack_from("<i", data, t + 0x34)[0])] = members
+    return out
+
+
+def find_tlb(data, start, size):
+    i = bytes(data[start:start + size]).find(b"MSFT")
+    if i < 0:
+        raise SystemExit("rbds_eu_skin: resource section has no type library")
+    return start + i
+
+
+def memid_plan(rds, rbds):
+    """[(member, old, new)] for IRBDSCtl."""
+    plan, nxt = [], 0x100
+    for nm, (old, _, na, *_rec) in rbds.items():
+        twin = rds.get(ALIAS.get(nm, nm))
+        if twin and twin[2] == na:
+            new = twin[0]
+        else:
+            new, nxt = nxt, nxt + 1
+        plan.append((nm, old, new))
+    news = [n for _, _, n in plan]
+    if len(set(news)) != len(news):
+        raise SystemExit("rbds_eu_skin: DISPID clash in the plan")
+    return plan
+
+
+# --- build ----------------------------------------------------------------
+def us_module(us):
+    ru = cerom.CERom(us, COPIES[0] + HDR)
+    mu, _ = toc_entry(ru, "RBDS_CC.dll")
+    secs = list(ru.o32(mu))
+    code = secs[0]
+    if mu["size"] != US_SIZE or {k: code[k] for k in US_CODE} != US_CODE:
+        raise SystemExit("rbds_eu_skin: US RBDS_CC.dll is not the pinned build (size %d)" % mu["size"])
+    blobs = [bytes(us[ru.va2file(s["dataptr"]):ru.va2file(s["dataptr"]) + s["psize"]]) for s in secs]
+    cb = blobs[0]
+    rel = lambda va: va - US_CODE["realaddr"]
+    for vt in VTABLES:
+        if (u32(cb, rel(vt) + 4 * VT_FREQ) != FN_FREQ or u32(cb, rel(vt) + 4 * VT_PRESET) != FN_PRESET
+                or u32(cb, rel(vt) + 4 * VT_HOST) != FN_HOST):
+            raise SystemExit("rbds_eu_skin: US vtable 0x%x is not the expected one" % vt)
+    if cb[rel(FN_FREQ):rel(FN_FREQ) + 32] != ORIG_FREQ or cb[rel(FN_PRESET):rel(FN_PRESET) + 32] != ORIG_PRESET:
+        raise SystemExit("rbds_eu_skin: US getters are not the expected code")
+    if cb[rel(CAVE):US_CODE["psize"]].strip(b"\0"):
+        raise SystemExit("rbds_eu_skin: US code padding is not empty")
+    e32 = bytes(us[ru.va2file(mu["e32"]):ru.va2file(mu["e32"]) + E32_SIZE])
+    return mu, secs, blobs, e32
+
+
+def build(eu, us):
+    mu, us_secs, blobs, e32_blob = us_module(us)
+    out, report = {}, {}
+    for base in COPIES:
+        L = u32(eu, base)
+        img = bytearray(eu[base:base + HDR + L])
+        re_ = cerom.CERom(eu, base + HDR)
+        try:
+            me, toc_off = toc_entry(re_, "RDSCC.dll")
+        except SystemExit:
+            raise SystemExit("rbds_eu_skin: copy 0x%x has no clean RDSCC.dll (already patched, or "
+                             "rdscc_as_rbds.py was run); start from the base card + audio_transplant" % base)
+        es = list(re_.o32(me))
+        va0 = re_.hdr["physfirst"]
+        pos = lambda va: HDR + (va - va0)
+        if len(es) != 4 or any(s["flags"] & 0x2000 for s in (es[0], es[3])):
+            raise SystemExit("rbds_eu_skin: EU RDSCC.dll layout is not the expected one")
+        # IRDSCtrl DISPIDs from the EU library, before its slot is overwritten
+        rds = typelib(img, find_tlb(img, pos(es[3]["dataptr"]), es[3]["psize"]))["IRDSCtrl"]
+        rsrc = es[3]["dataptr"]
+        slots = [es[0]["dataptr"], rsrc + us_secs[3]["psize"], es[2]["dataptr"], rsrc]
+        caps = [es[0]["psize"], es[3]["psize"] - us_secs[3]["psize"], es[2]["psize"], es[3]["psize"]]
+        new = []
+        for s, blob, slot, cap in zip(us_secs, blobs, slots, caps):
+            if s["psize"] > cap:
+                raise SystemExit("rbds_eu_skin: US section 0x%x does not fit (0x%x > 0x%x)"
+                                 % (s["realaddr"], s["psize"], cap))
+            img[pos(slot):pos(slot) + s["psize"]] = blob
+            new.append(dict(s, dataptr=slot))
+        new[0]["vsize"] = new[0]["psize"]                # map the padding that holds the routines
+        code_at = lambda va: pos(new[0]["dataptr"]) + va - US_CODE["realaddr"]
+        # type library DISPIDs
+        tlb = find_tlb(img, pos(rsrc), us_secs[3]["psize"])
+        rbds = typelib(img, tlb)["IRBDSCtl"]
+        plan = memid_plan(rds, rbds)
+        for nm, old, newid in plan:
+            struct.pack_into("<i", img, rbds[nm][1], newid)
+        host, donor = rbds[STUB_HOST], rbds[STUB_DONOR]
+        if host[4] != donor[4] or host[2] != 1 or STUB_FOR not in rds:
+            raise SystemExit("rbds_eu_skin: stub records do not match")
+        rec = bytearray(img[donor[3]:donor[3] + donor[4]])
+        rec[2:4] = img[host[3] + 2:host[3] + 4]                 # keep the host's function index
+        rec[0x0C:0x0E] = img[host[3] + 0x0C:host[3] + 0x0E]     # and its vtable offset
+        img[host[3]:host[3] + host[4]] = rec
+        struct.pack_into("<i", img, host[1], rds[STUB_FOR][0])
+        plan = [(nm, o, rds[STUB_FOR][0] if nm == STUB_HOST else w) for nm, o, w in plan]
+        # routines + vtables
+        img[code_at(CAVE):code_at(CAVE) + len(ROUTINE_FREQ)] = ROUTINE_FREQ
+        img[code_at(CAVE_PRESET):code_at(CAVE_PRESET) + len(ROUTINE_PRESET)] = ROUTINE_PRESET
+        img[code_at(CAVE_ZERO):code_at(CAVE_ZERO) + len(ROUTINE_ZERO)] = ROUTINE_ZERO
+        if CAVE_ZERO + len(ROUTINE_ZERO) > US_CODE["realaddr"] + US_CODE["psize"]:
+            raise SystemExit("rbds_eu_skin: routines do not fit the padding")
+        for vt in VTABLES:
+            struct.pack_into("<I", img, code_at(vt) + 4 * VT_FREQ, CAVE)
+            struct.pack_into("<I", img, code_at(vt) + 4 * VT_PRESET, CAVE_PRESET)
+            struct.pack_into("<I", img, code_at(vt) + 4 * VT_HOST, CAVE_ZERO)
+        # event names
+        lo, hi = code_at(US_CODE["realaddr"]), code_at(US_CODE["realaddr"] + US_CODE["psize"])
+        for old, newname in EVENTS:
+            o16 = old.encode("utf-16-le") + b"\0\0"
+            i = bytes(img[lo:hi]).find(o16)
+            if i < 0 or bytes(img[lo:hi]).find(o16, i + 1) >= 0:
+                raise SystemExit("rbds_eu_skin: event name %s not found once" % old)
+            n16 = newname.encode("utf-16-le")
+            img[lo + i:lo + i + len(o16)] = n16 + b"\0" * (len(o16) - len(n16))
+        # TOC entry: e32, o32, size, name
+        img[pos(me["e32"]):pos(me["e32"]) + E32_SIZE] = e32_blob
+        o32 = b"".join(struct.pack("<6I", s["vsize"], s["rva"], s["psize"], s["dataptr"], s["realaddr"], s["flags"])
+                       for s in new)
+        img[pos(me["o32"]):pos(me["o32"]) + len(o32)] = o32
+        rel = toc_off - base
+        f = list(struct.unpack_from("<8I", img, rel))
+        f[3] = mu["size"]
+        struct.pack_into("<8I", img, rel, *f)
+        np = pos(f[4])
+        if bytes(img[np:np + 12]) != RDS_NAME:
+            raise SystemExit("rbds_eu_skin: module name is not RDSCC.dll")
+        img[np:np + 12] = RBDS_NAME
+        struct.pack_into("<I", img, NKOK_SUM4, sum4(bytes(img), 0))
+        out[base] = bytes(img)
+        report[base] = dict(plan=plan, slots=[hex(s["dataptr"]) for s in new], sum4=u32(img, NKOK_SUM4))
+    if out[COPIES[0]] != out[COPIES[1]]:
+        raise SystemExit("rbds_eu_skin: the two image A copies differ after the patch")
+    return out, report
+
+
+def print_report(report):
+    rep = report[COPIES[0]]
+    moved = [(n, o, w) for n, o, w in rep["plan"] if o != w]
+    print("RBDS_CC.dll -> RDSCC.dll slots %s" % ", ".join(rep["slots"]))
+    for n, o, w in rep["plan"]:
+        note = "  (no RDS twin)" if w >= 0x100 else "  (stub for %s, returns 0)" % STUB_FOR if n == STUB_HOST else ""
+        print("  %-26s DISPID 0x%02x -> 0x%02x%s" % (n, o, w, note))
+    print("DISPIDs changed: %d; routines at 0x%08x, 0x%08x, 0x%08x; events: %s"
+          % (len(moved), CAVE, CAVE_PRESET, CAVE_ZERO, ", ".join("%s->%s" % e for e in EVENTS)))
+    print("SUM4 0x%08x (both copies)" % rep["sum4"])
+
+
+def state(data):
+    rom = cerom.CERom(data, COPIES[0] + HDR)
+    names = [m["name"] for m in rom.modules() if m["name"] in ("RDSCC.dll", "RBDS_CC.dll")]
+    if names != ["RBDS_CC.dll"]:
+        return "clean" if names == ["RDSCC.dll"] else "unknown %s" % names
+    m, _ = toc_entry(rom, "RBDS_CC.dll")
+    code = list(rom.o32(m))[0]
+    if m["size"] == US_SIZE and code["vsize"] == US_CODE["psize"]:
+        return "patched (US RBDS_CC in the RDSCC slot)"
+    return "renamed EU RDSCC (rdscc_as_rbds.py)" if m["size"] != US_SIZE else "unknown"
+
+
+def cmd_show(a):
+    with open(a.card, "rb") as fh:
+        data = fh.read(READ)
+        fh.seek(0, 2)
+        size = fh.tell()
+        print("image A: %s" % state(data))
+        for base in COPIES:
+            print("copy 0x%07x SUM4 stored 0x%08x computed 0x%08x" % (base, u32(data, base + NKOK_SUM4), sum4(data, base)))
+        for off, st in (skin_hits(fh, size) if size > SKIN_FROM else []):
+            print("skin CLSID: %s at 0x%x" % (st, off))
+    return 0
+
+
+def cmd_plan(a):
+    with open(a.eu, "rb") as fh:
+        eu = fh.read(READ)
+    with open(a.us, "rb") as fh:
+        us = fh.read(READ)
+    _, report = build(eu, us)
+    print_report(report)
+    return 0
+
+
+def cmd_apply(a):
+    with open(a.us, "rb") as fh:
+        us = fh.read(READ)
+    with open(a.eu, "r+b") as fh:
+        eu = fh.read(READ)
+        fh.seek(0, 2)
+        size = fh.tell()
+        if size <= SKIN_FROM:
+            raise SystemExit("rbds_eu_skin: %s holds no skin (head only); give the whole card image" % a.eu)
+        hits = skin_hits(fh, size)
+        if not hits:
+            raise SystemExit("rbds_eu_skin: no radio CLSID string in the skin area; refusing")
+        out, report = build(eu, us)
+        print_report(report)
+        for base, img in out.items():
+            fh.seek(base)
+            fh.write(img)
+        for off, st in hits:
+            if st == "clean":
+                fh.seek(off)
+                fh.write(skin_str(CLSID[1]))
+    with open(a.eu, "rb") as fh:
+        check = fh.read(READ)
+        for base in COPIES:
+            if u32(check, base + NKOK_SUM4) != sum4(check, base):
+                raise SystemExit("rbds_eu_skin: SUM4 verify failed at 0x%x" % base)
+        if not state(check).startswith("patched"):
+            raise SystemExit("rbds_eu_skin: verify failed (%s)" % state(check))
+        bad = [o for o, st in skin_hits(fh, size) if st != "patched"]
+        if bad:
+            raise SystemExit("rbds_eu_skin: skin verify failed at %s" % [hex(o) for o in bad])
+    print("verify: ok (both copies, SUM4, skin)")
+    return 0
+
+
+def selftest():
+    import sh4dis
+    ok = 0
+
+    def dis(blob, va):
+        return [sh4dis.fmt(sh4dis.decode(struct.unpack_from("<H", blob, i)[0], va + i)).split("  ", 2)[-1]
+                for i in range(0, len(blob), 2)]
+    for blob, va, inner, store in ((ROUTINE_FREQ, CAVE, ("#98", "#99"), "r8"),
+                                   (ROUTINE_PRESET, CAVE_PRESET, ("#100", "#101"), "r8")):
+        ops = dis(blob, va)
+        assert ops[-2:] == ["rts", "mov #0,r0"], ops[-2:]
+        assert sum("jsr @r3" == o for o in ops) == 2
+        assert ["mov %s,r3" % inner[0] in ops, "mov %s,r3" % inner[1] in ops] == [True, True]
+        bf = [o for o in ops if o.startswith("bf ")][0]
+        tgt = int(bf.split()[1], 16)
+        assert ops[(tgt - va) // 2] == "mov.l r10,@%s" % store, (bf, ops[(tgt - va) // 2])
+        pushes = sum(o.startswith("mov.l r") and "@-r15" in o for o in ops) + 1      # + pr
+        pops = sum(o.startswith("mov.l @r15+") for o in ops) + 1
+        assert pushes == pops
+        ok += 1
+    assert CAVE_ZERO + len(ROUTINE_ZERO) <= US_CODE["realaddr"] + US_CODE["psize"]
+    assert dis(ROUTINE_ZERO, CAVE_ZERO) == ["mov #0,r0", "mov.l r0,@r5", "rts", "mov #0,r0"]
+    ok += 1
+    rds = {"GetCurrentFreq": (0x1B, 0, 1), "GetCurrentPsName": (0x33, 0, 1), "ExecutePresetScan": (0xD, 0, 0)}
+    rbds = {"GetCurrentFreq": (7, 0, 1), "GetCurrentStationName": (0xD, 0, 1), "ExecuteScan": (5, 0, 1)}
+    assert memid_plan(rds, rbds) == [("GetCurrentFreq", 7, 0x1B), ("GetCurrentStationName", 0xD, 0x33),
+                                     ("ExecuteScan", 5, 0x100)]
+    ok += 1
+    for old, new in EVENTS:
+        assert len(new) <= len(old)
+    ok += 1
+    print("rbds_eu_skin selftest: %d/5 ok" % ok)
+    return 0
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--selftest", action="store_true")
+    sub = p.add_subparsers(dest="cmd")
+    for nm in ("plan", "apply"):
+        q = sub.add_parser(nm)
+        q.add_argument("eu")
+        q.add_argument("us")
+    sub.add_parser("show").add_argument("card")
+    a = p.parse_args(argv)
+    if a.selftest:
+        return selftest()
+    if a.cmd == "show":
+        return cmd_show(a)
+    if a.cmd == "plan":
+        return cmd_plan(a)
+    if a.cmd == "apply":
+        return cmd_apply(a)
+    p.print_help()
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
