@@ -398,16 +398,19 @@ def selftest():
 def main(argv=None):
     if argv is None:
         argv = sys.argv[1:]
-    if argv == ["--selftest"]:
-        return selftest()
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    sub = ap.add_subparsers(dest="cmd", required=True)
+    ap.add_argument("--selftest", action="store_true", help="run the synthetic checks and exit")
+    sub = ap.add_subparsers(dest="cmd")
     s = sub.add_parser("status")
     s.add_argument("card")
     a = sub.add_parser("apply")
     a.add_argument("card")
     a.add_argument("--exe", required=True, help="tools/mapcard-lock/build/sh4/MapCardLock.exe")
     args = ap.parse_args(argv)
+    if args.selftest:
+        return selftest()
+    if not args.cmd:
+        ap.error("a command is required")
     try:
         if args.cmd == "status":
             return cmd_status(args.card)
