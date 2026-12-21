@@ -156,7 +156,10 @@ is only partly working (M1.58). Languages were not checked.
    It needs a clean `RDSCC.dll`, so do **not** run `audio_rds_launch.py` or
    `rdscc_as_rbds.py` (the M1.65/M1.66 attempt for the RDS address) on this
    card. Run it after the skin tools (it changes one CLSID string in the
-   skin in place). In the emulator FM·AM opens the EU radio screen titled
+   skin in place). **Works in the car (2026-12-21, car test 3):** radio
+   screen titled "FM", frequency and presets shown, music plays; only odd
+   tenths tune (the USA micom's raster, not changeable from the card).
+   In the emulator FM·AM opens the EU radio screen titled
    "FM", the frequency follows the tuner (USA frames, e.g. 98.7 MHz),
    presets 1–6 recall, Menu and Info open, and the skin logs no
    `80020003`. Open for the car: station name, AM, map pop-up text; the
