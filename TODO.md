@@ -4185,6 +4185,14 @@ No hardware is available now (L5). Planning tasks are open; tests wait. L4 (full
   - Claims: C-10680–C-10689
   - Result: EXP-2026-12-21-M6.30-unlock-from-settings; tools/ze0_mapcard_unlock.py (4 changes in EU Navi.exe: DSK8:→DSK1:, slot-A check and its flag skipped, zero-fill/format skipped) + skins/mapcard-unlock texts; L4: CLR_PWD sent, INITCOMP, a second run fails (no password left). L5 open.
 
+- [x] **M6.31 — Can a car with no working map card be bootstrapped by software?**
+  - Status: done · Owner: claude/project-thread-9edbu6 · Critical: no · Pair: solo
+  - Depends: M6.28
+  - Goal: trace the no-card path (owner, 2026-12-21: "prześledź dalej ścieżkę bez oryginalnej karty"): is there a software-only way into Software Update mode on a unit whose only card is missing/unlocked/foreign?
+  - Done when: the boot-flag gate and the card update files (PRODUCT.INF/BMF/STOOL) are placed in the flow; EXP with the verdict and the paths that do work; claims; owner doc.
+  - Claims: C-10690–C-10699
+  - Result: EXP-2026-12-21-M6.31-no-map-card (negative + the working paths); docs/hardware/no-map-card.md. No software path: update files are read only by the EH kernel, which runs only after boot flag=update, set only from a booting card. Works: borrow a card locked to the car, or read the PIN over the serial monitor / set the flag by hardware.
+
 ## M7 — Scale and release (later)
 
 - [x] **M7.1** Full Dolnośląskie run, size budget.

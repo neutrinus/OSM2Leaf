@@ -94,3 +94,4 @@ car reads its own PIN from its flash.
 - `self-locking-card.md` — making a card that locks itself.
 - `eu-card-on-us-unit.md` — the full card-preparation steps.
 - `sd-blocker-pico.md` — CMD42 on a PC/Pico when you know the PIN.
+- `no-map-card.md` — a car that came without any map card.
