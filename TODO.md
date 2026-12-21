@@ -821,7 +821,7 @@
   - Stop: one session; no vendor bytes or decompiled vendor code committed.
   - Falsifier: with frames for LA 0x67 the M1.66 card shows the frequency, or the patched card does not.
   - Claims: C-10630–C-10639
-  - Result: EXP-2026-12-21-M1.67-rbds-under-eu-skin; micom reports FM as RBDS 0x67 (car symptom reproduced); tools/rbds_eu_skin.py puts the US RBDS_CC in the RDSCC slot with RDS DISPIDs, x10 MHz routines, RDS event names and a GetCurrentIntr stub; emulator: FM·AM opens the EU radio screen with 98.2/104.7/105.3 MHz live; station name, band title and map pop-up text open; car test open
+  - Result: EXP-2026-12-21-M1.67-rbds-under-eu-skin; micom reports FM as RBDS 0x67 (car symptom reproduced); tools/rbds_eu_skin.py puts the US RBDS_CC in the RDSCC slot with RDS DISPIDs, x10 MHz routines, RDS event names, GetCurrentIntr stub and band getters + NotifyCurrentBand; emulator: FM·AM opens the EU radio screen titled FM with 98.2/104.7/105.3 MHz live; station name, map pop-up text, AM open; car test open
 
 - [ ] **H120 — Three checks that say PASS when nothing was checked (found by running the tools on a clean host)**
   - Status: open · Owner: — · Critical: no · Pair: required

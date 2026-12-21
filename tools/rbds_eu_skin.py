@@ -32,11 +32,18 @@ Image A, both copies, on a card that already has the US ``Audio.exe``
   collide;
 * ``GetCurrentIntr`` (RDS only, polled by the skin) answers 0 through a
   stub that takes over the unused ``ExecuteScan`` record and vtable slot;
-* two small SH-4 routines in the code padding (``vsize`` raised to
-  ``psize``) replace ``GetCurrentFreq``/``GetPresetFreq`` in both
-  vtables: they call the original getters and multiply by 10 when the unit
-  getter says MHz (2), because ``RBDS_CC`` gives FM in 100 kHz and the EU
-  skin formats 10 kHz;
+  ``GetCurrentBand``, ``GetAnticipationBand`` and
+  ``GetAnticipationBandInfo`` answer 0 for FM and 1 for AM (by the unit
+  getter; ``RDSCC`` answers 0 for FM), the last two through the records and
+  slots of ``ExecuteSeekUpDown`` and ``GetCurrentPtyStatus``;
+* SH-4 routines after the code (the code section grows to ``0xb000``
+  inside the old ``RDSCC`` slot) replace ``GetCurrentFreq``/``GetPresetFreq``
+  in both vtables: they call the original getters and multiply by 10 when
+  the unit getter says MHz (2), because ``RBDS_CC`` gives FM in 100 kHz and
+  the EU skin formats 10 kHz; ``GetCurrentFreq`` also fires
+  ``NotifyCurrentBand`` when the band differs from the last one it saw (one
+  word added to ``.data``), which ``RBDS_CC`` never does, so the screen
+  title shows "FM";
 * the event names fired by ``RBDS_CC`` become the ``RDSCC`` ones:
   ``NOTIFY_CURRENT_FREQ``/``NOTIFY_RADIOTEXT_UPDATE`` -> ``NotifyCurrentFreq``
   (on that event the skin reads frequency, unit and station name),
@@ -75,29 +82,57 @@ from rdscc_as_rbds import CLSID, RBDS_NAME, RDS_NAME, SKIN_FROM, skin_hits, skin
 
 US_SIZE = 60416                       # RBDS_CC.dll of the US 2011 card (NBNI.147)
 US_CODE = dict(realaddr=0x035A1000, vsize=0xA324, psize=0xA400)
+US_DATA = dict(realaddr=0x01E66000, vsize=0x50C)
+CODE_MAX = 0xB000                     # code rva 0x1000 .. data rva 0xc000
+LAST_BAND = US_DATA["realaddr"] + US_DATA["vsize"]   # one word appended to .data (vsize + 4)
+FIRE = 0x035A69D8                     # RBDS_CC: fire NotifyRBDSCCEvent(this + 0xa8, name)
 VTABLES = (0x035A1590, 0x035A1DD0)    # IRBDSCtl vtables (two interfaces, same slots)
-VT_FREQ, VT_PRESET = 13, 15           # GetCurrentFreq, GetPresetFreq
-FN_FREQ, FN_PRESET = 0x035A81EC, 0x035A823C
-CAVE = 0x035A1000 + US_CODE["vsize"]  # 0x035ab324, code padding up to psize
+CAVE = 0x035A1000 + US_CODE["vsize"]  # 0x035ab324: routines from here (code grows to CODE_MAX)
 ALIAS = {"GetCurrentStationName": "GetCurrentPsName", "ExecutePchUpDown": "ExecutePresetUpDown",
          "GetCurrentPresetChannel": "GetCurrentPsChannel"}
 EVENTS = (("NOTIFY_CURRENT_FREQ", "NotifyCurrentFreq"), ("NOTIFY_PRESET_FREQ", "NotifyPresetFreq"),
           ("NOTIFY_TUNE_STATUS", "NotifyTuneStatus"), ("NOTIFY_RADIOTEXT_UPDATE", "NotifyCurrentFreq"))
+BAND_EVENT = "NotifyCurrentBand"
 
 
 def words(text):
     return b"".join(struct.pack("<H", int(w, 16)) for w in text.split())
 
 
-# Original getter: r4 = this, r5 = out; inner = *(this + 0xb8); r0 = inner->vt[98]()
-# then unit = inner->vt[99](); if unit == 2 (MHz): r0 *= 10.  r8..r10 saved.
-ROUTINE_FREQ = words(
-    "2f86 2f96 2fa6 4f22 7ff0"        # push r8 r9 r10 pr; 16 B arg area
-    " 6853 e3b8 633c 6043 093e"       # r8 = out; r9 = *(this + 0xb8)
-    " 6493 6042 e362 4308 033e 430b 0009 6a03"   # r10 = inner->vt[98](inner)
-    " 6493 6042 e363 4308 033e 430b 0009"        # r0 = inner->vt[99](inner)
-    " 8802 8b03 61a3 4a08 3a1c 4a00"  # if r0 == 2: r10 *= 10
-    " 28a2 7f10 4f26 6af6 69f6 68f6 000b e000")  # *out = r10; return S_OK
+def movl_pc(reg, at, lit):
+    """mov.l @(disp,PC),Rreg for the instruction at byte ``at`` loading the literal at byte ``lit``
+    (both relative to a 4-aligned routine start)."""
+    disp = (lit - ((at & ~3) + 4)) // 4
+    assert 0 <= disp < 256 and (lit & 3) == 0
+    return "%04x" % (0xD000 | reg << 8 | disp)
+
+
+# GetCurrentFreq: r4 = this, r5 = out; inner = *(this + 0xb8).
+# f = inner->vt[98](); unit = inner->vt[99](); MHz (2) -> f *= 10; *out = f.
+# band code = 1 (MHz, FM) or 2 (kHz, AM); when it differs from LAST_BAND, store it and fire
+# NotifyCurrentBand so the EU skin reads the band (title, map pop-up). r8..r11 saved.
+def routine_freq():
+    head = ("2f86 2f96 2fa6 2fb6 4f22 7ff0"          # push r8-r11 pr; 16 B arg area
+            " 6853 6b43 e3b8 633c 6043 093e"          # r8 = out, r11 = this, r9 = inner
+            " 6493 6042 e362 4308 033e 430b 0009 6a03"  # r10 = inner->vt[98](inner)
+            " 6493 6042 e363 4308 033e 430b 0009"     # r0 = unit
+            " 8802 0029 6903 2008 8903"               # r9 = (unit == 2); skip x10 if not
+            " 61a3 4a08 3a1c 4a00 28a2"               # r10 *= 10; *out = r10
+            " e002 3098").split()                     # r0 = 2 - r9 (band code)
+    n = len(head)                                     # 39 halfwords so far
+    body = [None, "6212 3200 8908 2102 64b3 e3a8 633c 343c", None, None,
+            "430b 0009 7f10 4f26 6bf6 6af6 69f6 68f6 000b e000"]
+    count = n + 1 + 8 + 2 + 10
+    lit0 = ((count * 2) + 3) & ~3                     # literals: LAST_BAND, name, FIRE
+    seq = head + [movl_pc(1, n * 2, lit0)] + body[1].split()
+    seq += [movl_pc(5, len(seq) * 2, lit0 + 4)]
+    seq += [movl_pc(3, len(seq) * 2, lit0 + 8)]
+    seq += body[4].split()
+    code = words(" ".join(seq))
+    return code + b"\0" * (lit0 - len(code))
+
+
+ROUTINE_FREQ = routine_freq()
 # Preset getter: r4 = this, r5 = index, r6 = out; vt[100]/vt[101] take (inner, index).
 ROUTINE_PRESET = words(
     "2f86 2f96 2fa6 2fb6 4f22 7ff0"
@@ -106,15 +141,30 @@ ROUTINE_PRESET = words(
     " 6493 65b3 6042 e365 4308 033e 430b 0009"
     " 8802 8b03 61a3 4a08 3a1c 4a00"
     " 28a2 7f10 4f26 6bf6 6af6 69f6 68f6 000b e000")
-CAVE_PRESET = (CAVE + len(ROUTINE_FREQ) + 3) & ~3
-# GetCurrentIntr (RDS only) is polled by the skin on the map and on every frequency
-# event; it gets a stub that answers 0 ("no interrupt"). The stub takes the type
-# library record and vtable slot of ExecuteScan (US-only, never called by the EU skin)
-# with the record shape of GetCurrentPresetChannel (one [out, retval] long*).
-STUB_FOR, STUB_HOST, STUB_DONOR, VT_HOST, FN_HOST = ("GetCurrentIntr", "ExecuteScan",
-                                                     "GetCurrentPresetChannel", 11, 0x035A81A4)
 ROUTINE_ZERO = words("e000 2502 000b e000")   # *out = 0; return S_OK
+# Band getter for the EU skin: RDSCC answers 0 for FM (GetCurrentBand, GetAnticipationBand,
+# GetAnticipationBandInfo, measured with gdb); here 0 when the unit is MHz, else 1.
+ROUTINE_BAND = words("2f86 4f22 7ff0 6853 e3b8 633c 6043 043e"
+                     " 6042 e363 4308 033e 430b 0009 8802 0029 ca01 2802"
+                     " 7f10 4f26 68f6 000b e000")
+CAVE_PRESET = CAVE + len(ROUTINE_FREQ) + 12
 CAVE_ZERO = (CAVE_PRESET + len(ROUTINE_PRESET) + 3) & ~3
+CAVE_BAND = (CAVE_ZERO + len(ROUTINE_ZERO) + 3) & ~3
+NAME_AT = (CAVE_BAND + len(ROUTINE_BAND) + 3) & ~3
+CAVE_END = NAME_AT + 2 * len(BAND_EVENT) + 2
+# Vtable slots: (index, original function, new routine).  Type library members that need
+# a new identity: (host member, DISPID it takes, donor record shape); hosts are US-only
+# members the EU skin never calls, or GetCurrentPtyStatus, which it calls only on
+# NotifyCurrentStatus (never fired here).
+SLOTS = ((13, 0x035A81EC, CAVE),        # GetCurrentFreq
+         (15, 0x035A823C, CAVE_PRESET),  # GetPresetFreq
+         (11, 0x035A81A4, CAVE_ZERO),    # ExecuteScan -> GetCurrentIntr stub
+         (18, 0x035A82B4, CAVE_BAND),    # GetCurrentBand
+         (8, 0x035A8144, CAVE_BAND),     # ExecuteSeekUpDown -> GetAnticipationBand
+         (21, 0x035A83AC, CAVE_BAND))    # GetCurrentPtyStatus -> GetAnticipationBandInfo
+RETYPE = (("ExecuteScan", "GetCurrentIntr"), ("ExecuteSeekUpDown", "GetAnticipationBand"),
+          ("GetCurrentPtyStatus", "GetAnticipationBandInfo"))
+DONOR = "GetCurrentPresetChannel"       # one [out, retval] long*
 # First 16 bytes of the original getters: the patch relies on their shape.
 ORIG_FREQ = words("2f86 4f22 7ff0 6853 e3b8 6043 633c 043e e362 4308 6042 033e 430b 0009 2802 7f10")
 ORIG_PRESET = words("2f86 4f22 7ff0 6863 e3b8 6043 633c 043e e364 4308 6042 033e 430b 0009 2802 7f10")
@@ -193,10 +243,9 @@ def us_module(us):
     cb = blobs[0]
     rel = lambda va: va - US_CODE["realaddr"]
     for vt in VTABLES:
-        if (u32(cb, rel(vt) + 4 * VT_FREQ) != FN_FREQ or u32(cb, rel(vt) + 4 * VT_PRESET) != FN_PRESET
-                or u32(cb, rel(vt) + 4 * VT_HOST) != FN_HOST):
+        if any(u32(cb, rel(vt) + 4 * idx) != fn for idx, fn, _ in SLOTS):
             raise SystemExit("rbds_eu_skin: US vtable 0x%x is not the expected one" % vt)
-    if cb[rel(FN_FREQ):rel(FN_FREQ) + 32] != ORIG_FREQ or cb[rel(FN_PRESET):rel(FN_PRESET) + 32] != ORIG_PRESET:
+    if cb[rel(SLOTS[0][1]):rel(SLOTS[0][1]) + 32] != ORIG_FREQ or cb[rel(SLOTS[1][1]):rel(SLOTS[1][1]) + 32] != ORIG_PRESET:
         raise SystemExit("rbds_eu_skin: US getters are not the expected code")
     if cb[rel(CAVE):US_CODE["psize"]].strip(b"\0"):
         raise SystemExit("rbds_eu_skin: US code padding is not empty")
@@ -233,33 +282,41 @@ def build(eu, us):
                                  % (s["realaddr"], s["psize"], cap))
             img[pos(slot):pos(slot) + s["psize"]] = blob
             new.append(dict(s, dataptr=slot))
-        new[0]["vsize"] = new[0]["psize"]                # map the padding that holds the routines
+        if es[0]["psize"] < CODE_MAX or us_secs[1]["realaddr"] != US_DATA["realaddr"] \
+                or us_secs[1]["vsize"] != US_DATA["vsize"]:
+            raise SystemExit("rbds_eu_skin: no room for the routines")
+        new[0]["vsize"] = new[0]["psize"] = CODE_MAX     # code grows into the old RDSCC slot
+        new[1]["vsize"] += 4                             # LAST_BAND word
         code_at = lambda va: pos(new[0]["dataptr"]) + va - US_CODE["realaddr"]
+        img[code_at(CAVE):code_at(US_CODE["realaddr"] + CODE_MAX)] = bytes(CODE_MAX - US_CODE["vsize"])
         # type library DISPIDs
         tlb = find_tlb(img, pos(rsrc), us_secs[3]["psize"])
         rbds = typelib(img, tlb)["IRBDSCtl"]
         plan = memid_plan(rds, rbds)
         for nm, old, newid in plan:
             struct.pack_into("<i", img, rbds[nm][1], newid)
-        host, donor = rbds[STUB_HOST], rbds[STUB_DONOR]
-        if host[4] != donor[4] or host[2] != 1 or STUB_FOR not in rds:
-            raise SystemExit("rbds_eu_skin: stub records do not match")
-        rec = bytearray(img[donor[3]:donor[3] + donor[4]])
-        rec[2:4] = img[host[3] + 2:host[3] + 4]                 # keep the host's function index
-        rec[0x0C:0x0E] = img[host[3] + 0x0C:host[3] + 0x0E]     # and its vtable offset
-        img[host[3]:host[3] + host[4]] = rec
-        struct.pack_into("<i", img, host[1], rds[STUB_FOR][0])
-        plan = [(nm, o, rds[STUB_FOR][0] if nm == STUB_HOST else w) for nm, o, w in plan]
-        # routines + vtables
-        img[code_at(CAVE):code_at(CAVE) + len(ROUTINE_FREQ)] = ROUTINE_FREQ
-        img[code_at(CAVE_PRESET):code_at(CAVE_PRESET) + len(ROUTINE_PRESET)] = ROUTINE_PRESET
-        img[code_at(CAVE_ZERO):code_at(CAVE_ZERO) + len(ROUTINE_ZERO)] = ROUTINE_ZERO
-        if CAVE_ZERO + len(ROUTINE_ZERO) > US_CODE["realaddr"] + US_CODE["psize"]:
-            raise SystemExit("rbds_eu_skin: routines do not fit the padding")
+        donor = rbds[DONOR]
+        for host_name, role in RETYPE:
+            host = rbds[host_name]
+            if host[4] != donor[4] or role not in rds:
+                raise SystemExit("rbds_eu_skin: record of %s does not match" % host_name)
+            rec = bytearray(img[donor[3]:donor[3] + donor[4]])
+            rec[2:4] = img[host[3] + 2:host[3] + 4]                 # keep the host's function index
+            rec[0x0C:0x0E] = img[host[3] + 0x0C:host[3] + 0x0E]     # and its vtable offset
+            img[host[3]:host[3] + host[4]] = rec
+            struct.pack_into("<i", img, host[1], rds[role][0])
+        retyped = dict(RETYPE)
+        plan = [(nm, o, rds[retyped[nm]][0] if nm in retyped else w) for nm, o, w in plan]
+        # routines, literals, event name, vtables
+        lit = CAVE + len(ROUTINE_FREQ)
+        img[code_at(CAVE):code_at(lit)] = ROUTINE_FREQ
+        img[code_at(lit):code_at(lit) + 12] = struct.pack("<III", LAST_BAND, NAME_AT, FIRE)
+        for va, blob in ((CAVE_PRESET, ROUTINE_PRESET), (CAVE_ZERO, ROUTINE_ZERO), (CAVE_BAND, ROUTINE_BAND),
+                         (NAME_AT, BAND_EVENT.encode("utf-16-le") + b"\0\0")):
+            img[code_at(va):code_at(va) + len(blob)] = blob
         for vt in VTABLES:
-            struct.pack_into("<I", img, code_at(vt) + 4 * VT_FREQ, CAVE)
-            struct.pack_into("<I", img, code_at(vt) + 4 * VT_PRESET, CAVE_PRESET)
-            struct.pack_into("<I", img, code_at(vt) + 4 * VT_HOST, CAVE_ZERO)
+            for idx, _, routine in SLOTS:
+                struct.pack_into("<I", img, code_at(vt) + 4 * idx, routine)
         # event names
         lo, hi = code_at(US_CODE["realaddr"]), code_at(US_CODE["realaddr"] + US_CODE["psize"])
         for old, newname in EVENTS:
@@ -295,10 +352,10 @@ def print_report(report):
     moved = [(n, o, w) for n, o, w in rep["plan"] if o != w]
     print("RBDS_CC.dll -> RDSCC.dll slots %s" % ", ".join(rep["slots"]))
     for n, o, w in rep["plan"]:
-        note = "  (no RDS twin)" if w >= 0x100 else "  (stub for %s, returns 0)" % STUB_FOR if n == STUB_HOST else ""
+        note = "  (no RDS twin)" if w >= 0x100 else "  (now %s)" % dict(RETYPE)[n] if n in dict(RETYPE) else ""
         print("  %-26s DISPID 0x%02x -> 0x%02x%s" % (n, o, w, note))
-    print("DISPIDs changed: %d; routines at 0x%08x, 0x%08x, 0x%08x; events: %s"
-          % (len(moved), CAVE, CAVE_PRESET, CAVE_ZERO, ", ".join("%s->%s" % e for e in EVENTS)))
+    print("DISPIDs changed: %d; routines 0x%08x-0x%08x; events: %s; %s on band change"
+          % (len(moved), CAVE, CAVE_END, ", ".join("%s->%s" % e for e in EVENTS), BAND_EVENT))
     print("SUM4 0x%08x (both copies)" % rep["sum4"])
 
 
@@ -309,7 +366,7 @@ def state(data):
         return "clean" if names == ["RDSCC.dll"] else "unknown %s" % names
     m, _ = toc_entry(rom, "RBDS_CC.dll")
     code = list(rom.o32(m))[0]
-    if m["size"] == US_SIZE and code["vsize"] == US_CODE["psize"]:
+    if m["size"] == US_SIZE and code["vsize"] == CODE_MAX:
         return "patched (US RBDS_CC in the RDSCC slot)"
     return "renamed EU RDSCC (rdscc_as_rbds.py)" if m["size"] != US_SIZE else "unknown"
 
@@ -379,21 +436,28 @@ def selftest():
     def dis(blob, va):
         return [sh4dis.fmt(sh4dis.decode(struct.unpack_from("<H", blob, i)[0], va + i)).split("  ", 2)[-1]
                 for i in range(0, len(blob), 2)]
-    for blob, va, inner, store in ((ROUTINE_FREQ, CAVE, ("#98", "#99"), "r8"),
-                                   (ROUTINE_PRESET, CAVE_PRESET, ("#100", "#101"), "r8")):
-        ops = dis(blob, va)
-        assert ops[-2:] == ["rts", "mov #0,r0"], ops[-2:]
-        assert sum("jsr @r3" == o for o in ops) == 2
-        assert ["mov %s,r3" % inner[0] in ops, "mov %s,r3" % inner[1] in ops] == [True, True]
-        bf = [o for o in ops if o.startswith("bf ")][0]
-        tgt = int(bf.split()[1], 16)
-        assert ops[(tgt - va) // 2] == "mov.l r10,@%s" % store, (bf, ops[(tgt - va) // 2])
-        pushes = sum(o.startswith("mov.l r") and "@-r15" in o for o in ops) + 1      # + pr
-        pops = sum(o.startswith("mov.l @r15+") for o in ops) + 1
-        assert pushes == pops
-        ok += 1
-    assert CAVE_ZERO + len(ROUTINE_ZERO) <= US_CODE["realaddr"] + US_CODE["psize"]
+    def balanced(ops):
+        pushes = sum(o.startswith("mov.l r") and "@-r15" in o for o in ops)
+        return ops[-2:] == ["rts", "mov #0,r0"] and pushes == sum(o.startswith("mov.l @r15+") for o in ops)
+
+    ops = dis(ROUTINE_FREQ, CAVE)                       # frequency + band event
+    assert balanced(ops) and sum(o == "jsr @r3" for o in ops) == 3
+    bts = [int(o.split()[1], 16) for o in ops if o.startswith("bt ")]
+    assert ops[(bts[0] - CAVE) // 2] == "mov.l r10,@r8"         # skip x10 lands on the store
+    assert ops[(bts[1] - CAVE) // 2] == "add #16,r15"           # same band -> epilogue
+    lits = [int(o.split("(")[1].split(",")[0], 16) for o in ops if o.startswith("mov.l @(0x")]
+    assert lits == [CAVE + len(ROUTINE_FREQ) + 4 * i for i in range(3)], lits
+    ok += 1
+    ops = dis(ROUTINE_PRESET, CAVE_PRESET)
+    bf = [int(o.split()[1], 16) for o in ops if o.startswith("bf ")][0]
+    assert balanced(ops) and ops[(bf - CAVE_PRESET) // 2] == "mov.l r10,@r8"
+    assert "mov #100,r3" in ops and "mov #101,r3" in ops
+    ok += 1
     assert dis(ROUTINE_ZERO, CAVE_ZERO) == ["mov #0,r0", "mov.l r0,@r5", "rts", "mov #0,r0"]
+    ops = dis(ROUTINE_BAND, CAVE_BAND)
+    assert balanced(ops) and ops[ops.index("cmp/eq #2,r0") + 1:ops.index("cmp/eq #2,r0") + 4] == \
+        ["movt r0", "xor #0x01,r0", "mov.l r0,@r8"], ops
+    assert CAVE_END <= US_CODE["realaddr"] + CODE_MAX
     ok += 1
     rds = {"GetCurrentFreq": (0x1B, 0, 1), "GetCurrentPsName": (0x33, 0, 1), "ExecutePresetScan": (0xD, 0, 0)}
     rbds = {"GetCurrentFreq": (7, 0, 1), "GetCurrentStationName": (0xD, 0, 1), "ExecuteScan": (5, 0, 1)}

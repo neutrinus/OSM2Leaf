@@ -156,9 +156,9 @@ is only partly working (M1.58). Languages were not checked.
    It needs a clean `RDSCC.dll`, so do **not** run `audio_rds_launch.py` or
    `rdscc_as_rbds.py` (the M1.65/M1.66 attempt for the RDS address) on this
    card. Run it after the skin tools (it changes one CLSID string in the
-   skin in place). In the emulator FM·AM opens the EU radio screen and the
-   frequency follows the tuner; the station name, the band title, AM and
-   the map pop-up text are the open car test. Do not use this card in a
+   skin in place). In the emulator FM·AM opens the EU radio screen titled
+   "FM" and the frequency follows the tuner; the station name, AM and the
+   map pop-up text are the open car test. Do not use this card in a
    Euro unit.
 
 5. **Map code and build name.** Check the plan first, then patch:
