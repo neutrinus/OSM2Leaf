@@ -154,10 +154,15 @@ in the code-pointer table at `0x02511d6c`). Inside that function:
 - `0x0251909c` loads the double constant `99.9` from `0x02519148` (loaded once
   by `mov.l @(disp,pc)`; the only such load of this pool word), a display
   clamp;
-- `0x02519138` holds the double `1.6093` (km→mile) in the same pool; it is
-  **not** referenced by `fn 0x02518f58` (a full halfword scan for
-  `mov.l @(disp,pc)` targeting it finds no load), so the mile conversion is
-  applied by a sibling formatter, not here.
+- `0x02519138` holds the double `1.6093` (km→mile). Correction (EXP H161,
+  2026-12-22): it **is** used by `fn 0x02518f58`, through `mova 0x2519138,r0`
+  at `0x0251907a` (a `mova`, not `mov.l @(disp,pc)`, so the earlier scan
+  missed it). The whole formatter is `E = 1.0 / (v * 0.01)` (kWh/km), times
+  `1.6093` when the unit argument is 1 (kWh/mile), clamped to `99.9`,
+  printed `%2.1f`. The bar graphs use the same `E` in `fn 0x02518c1c` (full
+  scale 0.3 kWh/km or 0.5 kWh/mile). The Energy Information screens do not
+  call this formatter (gdb); their axis labels are skin texts
+  (`skins/kwh-per-100km/`).
 
 Consequence for the task's question: because `electric_economy_avg` arrives
 as an integer (`%d`) and is converted to float only at display time

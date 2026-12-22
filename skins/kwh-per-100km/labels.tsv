@@ -1,0 +1,9 @@
+# Energy Information axis labels: kWh/km -> kWh/100 km (econ_unit.py patches the number)
+# chunk	string	text	language blocks
+1	55	kWh/100km	all
+1	77	kWh/100mi	all
+1	78	10	all
+1	79	20	all
+1	80	30	all
+1	81	25	all
+1	82	50	all
