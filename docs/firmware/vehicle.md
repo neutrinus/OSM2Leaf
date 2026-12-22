@@ -162,7 +162,7 @@ in the code-pointer table at `0x02511d6c`). Inside that function:
   printed `%2.1f`. The bar graphs use the same `E` in `fn 0x02518c1c` (full
   scale 0.3 kWh/km or 0.5 kWh/mile). The Energy Information screens do not
   call this formatter (gdb); their axis labels are skin texts
-  (`skins/kwh-per-100km/`).
+  (`skins/green-grid/texts.tsv`).
 
 Consequence for the task's question: because `electric_economy_avg` arrives
 as an integer (`%d`) and is converted to float only at display time

@@ -1,4 +1,4 @@
-# Energy Information axis labels: kWh/km -> kWh/100 km (econ_unit.py patches the number)
+# Green grid skin texts: Energy Information axis in kWh/100 km (all language blocks)
 # chunk	string	text	language blocks
 1	55	kWh/100km	all
 1	77	kWh/100mi	all

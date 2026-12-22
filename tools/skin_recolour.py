@@ -30,6 +30,12 @@ files ``DIR/NNNN.png`` in place of the images with those numbers (same width
 and height; 8-bit RGB or RGBA; an ARGB1555 image is converted).  ``--perm rgb``
 keeps the colours of the rest.
 
+``--texts TSV`` also rewrites UI texts of the skin with ``aui_translate.py``
+(rows ``chunk<TAB>string<TAB>text[<TAB>blocks]``).  A replacement folder that
+holds a ``texts.tsv`` brings its texts along: ``--replace DIR`` applies
+``DIR/texts.tsv`` unless ``--no-texts`` is given (the green grid skin uses this
+for its kWh/100 km Energy Information labels).
+
 Standard library only.  Vendor data is never committed; the self-test builds
 its own skin.
 """
@@ -590,8 +596,34 @@ def selftest():
         except ValueError:
             check(label, True)
     check("images() lists number, format and size", [(n, f, w, h) for n, _, f, w, h, _ in images(d)] == [(0, FMT_PNG, 5, 3), (1, FMT_ARGB1555, 2, 2), (2, 0x07, 3, 2)])
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        check("no texts.tsv in the folder: no texts", texts_file(td, None, False) is None)
+        open(os.path.join(td, "texts.tsv"), "w").close()
+        check("texts.tsv in the folder is applied", texts_file(td, None, False) == os.path.join(td, "texts.tsv"))
+        check("--no-texts skips it, --texts wins", texts_file(td, None, True) is None and texts_file(td, "x.tsv", False) == "x.tsv")
     print("selftest:", "PASS" if ok else "FAIL")
     return 0 if ok else 1
+
+
+def texts_file(folder, texts, no_texts):
+    """The text TSV to apply: --texts, else FOLDER/texts.tsv when it exists."""
+    if texts:
+        return texts
+    if folder and not no_texts and os.path.isfile(os.path.join(folder, "texts.tsv")):
+        return os.path.join(folder, "texts.tsv")
+    return None
+
+
+def apply_texts(skn, tsv):
+    import aui_translate
+    with open(tsv, encoding="utf-8") as f:
+        rows = aui_translate.read_tsv(f)
+    out, refused, _ = aui_translate.apply(skn, rows)
+    if refused:
+        raise SystemExit("texts %s: refused %s" % (tsv, "; ".join(refused)))
+    print("texts: %d rows from %s" % (len(rows), tsv))
+    return out
 
 
 def main(argv=None):
@@ -602,6 +634,8 @@ def main(argv=None):
     ap.add_argument("--from-skn", help="start from this .skn (a factory copy) instead of the card's")
     ap.add_argument("--save-skn", help="write the card's current .skn here before anything else")
     ap.add_argument("--replace", metavar="DIR", help="put the images NNNN.png of this folder in (after the recolour)")
+    ap.add_argument("--texts", metavar="TSV", help="UI texts to write (aui_translate.py rows); default DIR/texts.tsv of --replace")
+    ap.add_argument("--no-texts", action="store_true", help="ignore DIR/texts.tsv of --replace")
     ap.add_argument("--list", action="store_true", help="print number, size and format of every image and stop")
     ap.add_argument("--out-skn", help="also write the new .skn here")
     ap.add_argument("--write", action="store_true", help="write the recoloured skin into the image")
@@ -627,6 +661,9 @@ def main(argv=None):
         return 0
     perm = None if a.perm == "rgb" else GREEN if a.perm == GREEN else tuple("rgb".index(c) for c in a.perm)
     new, st = recolour(src, perm, replacements(a.replace) if a.replace else None)
+    tsv = texts_file(a.replace, a.texts, a.no_texts)
+    if tsv:
+        new = apply_texts(new, tsv)
     if a.out_skn:
         with open(a.out_skn, "wb") as f:
             f.write(new)

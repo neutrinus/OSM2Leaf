@@ -28,7 +28,9 @@ to the card and lock it with the unit's PIN (step 8 of that page).
 
 ### Ready-made: green grid
 
-`skins/green-grid/` holds 382 drawn pictures (see its README).
+`skins/green-grid/` holds 382 drawn pictures and `texts.tsv` (see its
+README). `--replace skins/green-grid` writes both: the pictures and the
+texts (the Energy Information axis in kWh/100 km, below).
 
 ```bash
 python3 tools/skin_recolour.py CARD.img --save-skn factory.skn     # keep the factory skin first
@@ -67,6 +69,41 @@ b) swaps channels.
 
 Limit: the new pictures must fit the room the factory file has (the tool
 prints `section 3 uses X of Y bytes`; Y is 4,579,316 B on the EU 2011 card).
+
+### Texts in your skin (`texts.tsv`)
+
+The menu texts are in the same file (`docs/format/skins.md`, "Menu
+texts"). Put a `texts.tsv` next to your pictures and `--replace MYFOLDER`
+writes it too (`--texts FILE` names another file, `--no-texts` skips it).
+Rows are `chunk<TAB>string<TAB>text<TAB>blocks`; `blocks` is `all` or slot
+names like `en,it` (the default is the Italian slot, where the Polish menus
+live). Show what a string holds now with
+`python3 tools/aui_translate.py show factory.skn CHUNK STRING N --slot en`.
+Each chunk keeps its size: a longer text has to fit in what the chunk's
+other texts give up, and the tool refuses a chunk that would grow.
+
+### Energy Information in kWh/100 km
+
+The factory Energy Information screen (Zero Emission menu > Energy
+Information, buttons Energy Economy and History) labels its bars `0 / 0.1 /
+0.2 / 0.3 kWh/km` (`0 / 0.25 / 0.5 kWh/miles` with a mile language). The
+labels are texts of chunk 1, the same in all seven language blocks:
+
+| Chunk/string | Factory | kWh/100 km |
+| --- | --- | --- |
+| 1/55 | `kWh/km` | `kWh/100km` |
+| 1/78, 1/79, 1/80 | `0.1`, `0.2`, `0.3` | `10`, `20`, `30` |
+| 1/77 | `kWh/miles` | `kWh/100mi` |
+| 1/81, 1/82 | `0.25`, `0.5` | `25`, `50` |
+
+Copy these seven rows (with `all`) from `skins/green-grid/texts.tsv` into
+your own `texts.tsv`. The bars need no change: `DriveComputerCC.dll` draws
+them with full scale 0.3 kWh/km (0.5 kWh/mile), which is the top label
+either way. The factory chunk 1 has no free byte, so the unit has no space
+(`kWh/100km` is exactly as long as what it replaces, because `0.25` to `25`
+gives back 4 bytes); with the Polish set applied there is room for a space.
+The drive computer's number formatter (`tools/econ_unit.py`) is a separate,
+optional ROM patch: these screens do not call it (EXP H161).
 
 ### Back to factory
 
