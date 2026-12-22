@@ -13,6 +13,12 @@ python3 tools/skin_recolour.py CARD.img --save-skn factory.skn      # keep the f
 python3 tools/skin_recolour.py CARD.img --from-skn factory.skn --perm green --replace skins/green-grid --write
 ```
 
+`--replace skins/green-grid` also writes `texts.tsv`: the Energy
+Information axis in kWh/100 km instead of kWh/km (`0 / 10 / 20 / 30
+kWh/100km`, `0 / 25 / 50 kWh/100mi` with a mile language; EXP H161). How to
+carry it into another skin: `docs/hardware/custom-skin-and-boot-animation.md`,
+"Energy Information in kWh/100 km".
+
 `--perm green` turns the remaining blue factory images green and keeps
 orange (selected rows, the country name) orange. Text colours are
 not images and stay as they are. The selected state of list rows and
