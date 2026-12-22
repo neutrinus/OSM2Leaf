@@ -286,14 +286,21 @@ tree (3,120 records for 3,120 assets; record type 0, 16 of type 128):
 | `+4..7` | `07 01 00 00` (15 `07 41`, 1 `07 81`) | OBSERVED |
 | `+8..11` | `u16`, `u8` format, `u8` 0 | format known |
 | `+12..15` | `u16` width, `u16` height | known |
-| `+16..19` | `ff ff ff ff` (PNG) / `00 ff ff 00` (RGB565) | OBSERVED |
+| `+16..19` | `ff ff ff ff` (PNG) / `00 ff ff 00` (ARGB1555) | OBSERVED |
 | `+20..23` | 0 | known |
 | `+24..27` | file offset of the asset's length word | known (L4) |
 
-Formats: `0x20` PNG; `0x37` zlib stream of width x height little-endian RGB565
-pixels (the 109 "zlib" assets; the first is the 800 x 480 background);
-`0x07`/`0x17` raw. `tools/skin_recolour.py` permutes the colour channels of
-every PNG and RGB565 asset, packs section 3 again, rewrites the offset words
+Formats: `0x20` PNG; `0x37` zlib stream of width x height little-endian
+ARGB1555 pixels (the 109 "zlib" assets; the first is the 800 x 480 background);
+`0x07`/`0x17` raw. Format `0x37` was read as RGB565 until 2026-12-22 (a user's
+report): bit 15 is an opacity bit and the colours have 5 bits each. In the EU
+2011 skin the background 381 has bit 15 clear on all 384,000 pixels; every
+other `0x37` image either has bit 15 set on all pixels, or set on every pixel
+but the transparent ones, which are exactly `0x03ff` (e.g. 1889: 13,061 + 6,539
+of 19,600). Decoded as RGB555, the factory background matches the emulator's
+screen with a mean error of 0.15 per channel (RGB565: 1.17).
+`tools/skin_recolour.py` permutes the colour channels of
+every PNG and ARGB1555 asset, packs section 3 again, rewrites the offset words
 and keeps the file length; the unit software in the emulator loads the result
 and draws it (L4). Text colours are not images and do not change.
 

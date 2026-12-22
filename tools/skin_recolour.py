@@ -7,13 +7,19 @@ in the object tree::
 
     +0  u24 size (28), u8 type (0 or 128)
     +4  07 01 00 00 (or 07 41 / 07 81)
-    +8  u16, u8 format (0x20 PNG, 0x37 zlib RGB565, 0x07/0x17 raw), u8 0
+    +8  u16, u8 format (0x20 PNG, 0x37 zlib ARGB1555, 0x07/0x17 raw), u8 0
     +12 u16 width, u16 height
-    +16 ff ff ff ff (PNG) / 00 ff ff 00 (RGB565)
+    +16 ff ff ff ff (PNG) / 00 ff ff 00 (ARGB1555)
+
+Format 0x37 is little-endian 16-bit ARGB1555, not RGB565 (found from a user's
+report, 2026-12-22): bit 15 is an opacity bit, red/green/blue have 5 bits
+each.  An image with transparency sets bit 15 on every opaque pixel and uses
+0x03ff (bit 15 clear) for every transparent one; the 800 x 480 background 381
+has bit 15 clear everywhere.
     +20 u32 0
     +24 u32 file offset of the asset's length word in section 3
 
-This tool permutes the colour channels of every PNG and RGB565 asset, packs
+This tool permutes the colour channels of every PNG and ARGB1555 asset, packs
 section 3 again, rewrites each record's offset word and keeps the file length,
 so the file's cluster chain on the card is written back in place.  A channel
 permutation is done on the PNG's filtered bytes (PNG filters work per channel),
@@ -21,7 +27,7 @@ so every row keeps its filter and the stream packs to about its old size.
 
 ``--list`` prints every image with its number; ``--replace DIR`` puts the
 files ``DIR/NNNN.png`` in place of the images with those numbers (same width
-and height; 8-bit RGB or RGBA; an RGB565 image is converted).  ``--perm rgb``
+and height; 8-bit RGB or RGBA; an ARGB1555 image is converted).  ``--perm rgb``
 keeps the colours of the rest.
 
 Standard library only.  Vendor data is never committed; the self-test builds
@@ -40,7 +46,8 @@ import skn_info  # noqa: E402
 TFAT_OFFSET = 0x1C8400400
 PNG_SIG = b"\x89PNG\r\n\x1a\n"
 DROP = (b"iCCP", b"pHYs", b"tEXt", b"cHRM")   # profiles and comments: room for the rest
-FMT_PNG, FMT_RGB565 = 0x20, 0x37
+FMT_PNG, FMT_ARGB1555 = 0x20, 0x37
+KEY1555 = 0x03FF   # transparent pixel of the ARGB1555 assets (bit 15 clear)
 
 
 def png_chunks(b):
@@ -94,22 +101,35 @@ def png_perm(blob, perm):
     return PNG_SIG + b"".join(png_chunk(t, d) for t, d in out)
 
 
-def rgb565_perm(blob, perm):
-    """zlib stream of little-endian RGB565 pixels with its channels permuted."""
+def _words(blob):
     v = array.array("H", zlib.decompress(blob))
     if sys.byteorder == "big":
         v.byteswap()
-    out = array.array("H", bytes(2 * len(v)))
-    for k, x in enumerate(v):
-        c = ((x >> 11 & 31) * 2, x >> 5 & 63, (x & 31) * 2)     # all as 6 bits
-        out[k] = (c[perm[0]] >> 1) << 11 | c[perm[1]] << 5 | c[perm[2]] >> 1
+    return v
+
+
+def _pack_words(v):
     if sys.byteorder == "big":
-        out.byteswap()
-    return zlib.compress(out.tobytes(), 6)      # level 6 keeps the factory's 78 9c header
+        v.byteswap()
+    return zlib.compress(v.tobytes(), 6)      # level 6 keeps the factory's 78 9c header
 
 
-def png_pixels(blob):
-    """(width, height, RGB bytes) of an 8-bit RGB or RGBA PNG, not interlaced."""
+def argb1555_perm(blob, perm):
+    """zlib stream of little-endian ARGB1555 pixels with its channels permuted.
+
+    The opacity bit stays, and so does every transparent pixel 0x03ff."""
+    v = _words(blob)
+    for k, x in enumerate(v):
+        if x != KEY1555:
+            c = (x >> 10 & 31, x >> 5 & 31, x & 31)
+            v[k] = x & 0x8000 | c[perm[0]] << 10 | c[perm[1]] << 5 | c[perm[2]]
+    return _pack_words(v)
+
+
+def png_pixels(blob, alpha=False):
+    """(width, height, RGB bytes) of an 8-bit RGB or RGBA PNG, not interlaced.
+
+    With `alpha` the bytes are RGBA (alpha 255 for an RGB PNG)."""
     cs = list(png_chunks(blob))
     if blob[:8] != PNG_SIG or not cs or cs[0][0] != b"IHDR":
         raise ValueError("not a PNG")
@@ -144,6 +164,8 @@ def png_pixels(blob):
         prev = row
         for i in range(0, stride, bpp):
             out += row[i:i + 3]
+            if alpha:
+                out.append(row[i + 3] if bpp == 4 else 255)
     return w, h, bytes(out)
 
 
@@ -240,21 +262,14 @@ def png_green(blob):
     return PNG_SIG + b"".join(png_chunk(t, d) for t, d in out)
 
 
-KEY565 = 0x03FF    # colour key of the RGB565 assets (0,124,248): drawn as transparent
-
-
-def rgb565_green(blob):
-    """Blue -> green like png_green; the colour key 0x03ff stays, else it shows as a block."""
-    v = array.array("H", zlib.decompress(blob))
-    if sys.byteorder == "big":
-        v.byteswap()
+def argb1555_green(blob):
+    """Blue -> green like png_green; the opacity bit and the transparent 0x03ff stay."""
+    v = _words(blob)
     for k, x in enumerate(v):
-        g, b = x >> 5 & 63, (x & 31) << 1
-        if b > g and x != KEY565:
-            v[k] = x & 0xF800 | b << 5 | g >> 1
-    if sys.byteorder == "big":
-        v.byteswap()
-    return zlib.compress(v.tobytes(), 6)
+        g, b = x >> 5 & 31, x & 31
+        if b > g and x != KEY1555:
+            v[k] = x & 0xFC00 | b << 5 | g
+    return _pack_words(v)
 
 
 GREEN = "green"     # in place of a channel order
@@ -266,13 +281,27 @@ def png_size(blob):
     return struct.unpack_from(">II", blob, 16)
 
 
-def rgb565_from_png(blob):
-    """zlib stream of little-endian RGB565 pixels made from a PNG."""
-    w, h, px = png_pixels(blob)
-    out = array.array("H", (px[i] >> 3 << 11 | px[i + 1] >> 2 << 5 | px[i + 2] >> 3 for i in range(0, len(px), 3)))
-    if sys.byteorder == "big":
-        out.byteswap()
-    return zlib.compress(out.tobytes(), 6)
+def argb1555_from_png(blob, with_alpha):
+    """zlib stream of little-endian ARGB1555 pixels made from a PNG.
+
+    `with_alpha` (the image it replaces sets the opacity bit): a pixel with
+    alpha 128 or more is opaque (bit 15 set), the rest is the transparent
+    0x03ff.  Without it (the background 381) bit 15 stays clear, as in the
+    factory file, and the PNG's alpha is not used."""
+    w, h, px = png_pixels(blob, alpha=True)
+    out = array.array("H", bytes(2 * w * h))
+    for k in range(w * h):
+        r, g, b, a = px[4 * k:4 * k + 4]
+        if with_alpha and a < 128:
+            out[k] = KEY1555
+        else:
+            out[k] = (0x8000 if with_alpha else 0) | r >> 3 << 10 | g >> 3 << 5 | b >> 3
+    return _pack_words(out)
+
+
+def argb1555_has_alpha(blob):
+    """True if any pixel of the stream has the opacity bit set."""
+    return any(x & 0x8000 for x in _words(blob))
 
 
 def png_rgba(blob):
@@ -341,7 +370,7 @@ def recolour(d, perm, repl=None):
     """Return (new skn bytes, stats).  The length does not change.
 
     `perm` None keeps the colours; `repl` {image number: PNG bytes} puts new
-    images in (same width and height as the record says; an RGB565 image is
+    images in (same width and height as the record says; an ARGB1555 image is
     converted from the PNG)."""
     repl = dict(repl or {})
     d = bytearray(d)
@@ -349,7 +378,7 @@ def recolour(d, perm, repl=None):
     s2, s3, s4 = secs["sec2"], secs["sec3"], secs["sec4"]
     recs = image_records(d, s2)
     out, moved = bytearray(), {}
-    st = {"png": 0, "rgb565": 0, "kept": 0, "replaced": 0, "made_rgba": 0}
+    st = {"png": 0, "argb1555": 0, "kept": 0, "replaced": 0, "made_rgba": 0}
     o, num = s3 + 8, -1
     while o + 4 <= s4:
         ln = skn_info.u32(d, o)
@@ -363,11 +392,11 @@ def recolour(d, perm, repl=None):
         if num in repl:
             new = repl.pop(num)
             size = struct.unpack_from("<HH", d, recs[o][0] + 12)
-            if fmt not in (FMT_PNG, FMT_RGB565) or tuple(png_size(new)) != size:
+            if fmt not in (FMT_PNG, FMT_ARGB1555) or tuple(png_size(new)) != size:
                 raise ValueError("image %d is %dx%d format %#x, the new one is %dx%d"
                                  % ((num,) + size + (fmt,) + tuple(png_size(new))))
-            if fmt == FMT_RGB565:
-                new = rgb565_from_png(new)
+            if fmt == FMT_ARGB1555:
+                new = argb1555_from_png(new, argb1555_has_alpha(blob))
             elif png_colour_type(new) == 2:
                 new = png_rgba(new)            # the firmware needs the alpha channel
                 st["made_rgba"] += 1
@@ -378,12 +407,12 @@ def recolour(d, perm, repl=None):
         elif blob[:8] == PNG_SIG:
             new = png_green(blob) if perm == GREEN else png_perm(blob, perm)
             st["png"] += 1
-        elif fmt == FMT_RGB565 and blob[:1] == b"\x78" and perm == GREEN and len(zlib.decompress(blob)) != 2 * int.from_bytes(d[recs[o][0] + 12:recs[o][0] + 14], "little") * int.from_bytes(d[recs[o][0] + 14:recs[o][0] + 16], "little"):
+        elif fmt == FMT_ARGB1555 and blob[:1] == b"\x78" and len(zlib.decompress(blob)) != 2 * int.from_bytes(d[recs[o][0] + 12:recs[o][0] + 14], "little") * int.from_bytes(d[recs[o][0] + 14:recs[o][0] + 16], "little"):
             new = blob          # not width x height pixels (EU 2011: image 3118); left alone
             st["kept"] += 1
-        elif fmt == FMT_RGB565 and blob[:1] == b"\x78":
-            new = rgb565_green(blob) if perm == GREEN else rgb565_perm(blob, perm)
-            st["rgb565"] += 1
+        elif fmt == FMT_ARGB1555 and blob[:1] == b"\x78":
+            new = argb1555_green(blob) if perm == GREEN else argb1555_perm(blob, perm)
+            st["argb1555"] += 1
         else:
             new = blob
             st["kept"] += 1
@@ -460,12 +489,12 @@ def selftest():
         ok = ok and cond
 
     blue = _png(5, 3, (10, 20, 200, 255))
-    buf = zlib.compress(struct.pack("<4H", 0x001F, 0x07E0, 0xF800, 0x0003), 6)
+    buf = zlib.compress(struct.pack("<4H", 0x801F, 0x83E0, 0xFC00, KEY1555), 6)   # opaque blue, green, red; transparent
     raw7 = b"\x12\x34" * 6
-    d = _skn([(FMT_PNG, 5, 3, blue), (FMT_RGB565, 2, 2, buf), (0x07, 3, 2, raw7)])
+    d = _skn([(FMT_PNG, 5, 3, blue), (FMT_ARGB1555, 2, 2, buf), (0x07, 3, 2, raw7)])
     new, st = recolour(d, (0, 2, 1))        # new green = old blue
     check("file length unchanged", len(new) == len(d))
-    check("counts: 1 PNG, 1 RGB565, 1 kept", (st["png"], st["rgb565"], st["kept"]) == (1, 1, 1))
+    check("counts: 1 PNG, 1 ARGB1555, 1 kept", (st["png"], st["argb1555"], st["kept"]) == (1, 1, 1))
     secs = skn_info.skn_parse(new)["sections"]
     recs = image_records(new, secs["sec2"])
     blobs = []
@@ -476,8 +505,9 @@ def selftest():
     px = zlib.decompress(b"".join(c for t, c in png_chunks(blobs[0]) if t == b"IDAT"))
     check("PNG pixel (10,20,200) became (10,200,20), alpha kept", px[1:5] == bytes((10, 200, 20, 255)))
     check("comment chunk dropped", all(t != b"tEXt" for t, _ in png_chunks(blobs[0])))
-    check("RGB565 blue became green", struct.unpack("<4H", zlib.decompress(blobs[1]))[:3] == (0x07C0, 0x001F, 0xF800))
-    check("RGB565 stream keeps the 78 9c header", blobs[1][:2] == b"\x78\x9c")
+    check("ARGB1555 blue and green swapped, red, opacity and 0x03ff kept",
+          struct.unpack("<4H", zlib.decompress(blobs[1])) == (0x83E0, 0x801F, 0xFC00, KEY1555))
+    check("ARGB1555 stream keeps the 78 9c header", blobs[1][:2] == b"\x78\x9c")
     check("raw asset untouched", blobs[2] == raw7)
     check("trailer untouched", new[-32:] == d[-32:])
     again, _ = recolour(new, (0, 2, 1))
@@ -518,8 +548,10 @@ def selftest():
     gt, grows = _unfilter(zlib.decompress(b"".join(c for t, c in png_chunks(gr) if t == b"IDAT")), 3, 2, 4)
     check("green: blue (10,20,200) became (10,200,20), orange (250,140,0) stayed", bytes(grows[0][:8]) == bytes((10, 200, 20, 255, 250, 140, 0, 255)))
     check("green: every row keeps its filter type", gt == [4, 1])
-    check("green: RGB565 blue became green, red stayed", struct.unpack("<4H", zlib.decompress(rgb565_green(buf)))[:3] == (0x07C0, 0x07E0, 0xF800))
-    check("green: RGB565 colour key 0x03ff kept", struct.unpack("<H", zlib.decompress(rgb565_green(zlib.compress(struct.pack("<H", KEY565)))))[0] == KEY565)
+    check("green: ARGB1555 blue became green, green and red stayed, 0x03ff kept",
+          struct.unpack("<4H", zlib.decompress(argb1555_green(buf))) == (0x83E0, 0x83E0, 0xFC00, KEY1555))
+    check("green: a dark blue background pixel (bit 15 clear) keeps bit 15 clear",
+          struct.unpack("<H", zlib.decompress(argb1555_green(zlib.compress(struct.pack("<H", 0x0008)))))[0] == 0x0100)
     # replacements
     new_png = _png(5, 3, (1, 2, 3, 255))
     two = (PNG_SIG + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 0))
@@ -529,7 +561,17 @@ def selftest():
     rr = sorted(image_records(rep, secs["sec2"]))
     got = [rep[o + 4:o + 4 + skn_info.u32(rep, o)] for o in rr]
     check("replaced PNG goes in as given", got[0] == new_png and st2["replaced"] == 2)
-    check("replaced RGB565 is made from the PNG", struct.unpack("<4H", zlib.decompress(got[1])) == (0xF800, 0x07E0, 0xF81F, 0))
+    check("replaced ARGB1555 is made from the PNG, opaque like the image it replaces",
+          struct.unpack("<4H", zlib.decompress(got[1])) == (0xFC00, 0x83E0, 0xFC1F, 0x8000))
+    nobit = _skn([(FMT_ARGB1555, 2, 2, zlib.compress(struct.pack("<4H", 1, 2, 3, 4), 6))])
+    r2, _ = recolour(nobit, None, {0: two})
+    o2 = sorted(image_records(r2, skn_info.skn_parse(r2)["sections"]["sec2"]))[0]
+    check("a background without the opacity bit gets RGB555 with bit 15 clear",
+          struct.unpack("<4H", zlib.decompress(r2[o2 + 4:o2 + 4 + skn_info.u32(r2, o2)])) == (0x7C00, 0x03E0, 0x7C1F, 0))
+    half = (PNG_SIG + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 1, 8, 6, 0, 0, 0))
+            + png_chunk(b"IDAT", zlib.compress(b"\0" + bytes((0, 0, 255, 255, 9, 9, 9, 40)), 9)) + png_chunk(b"IEND", b""))
+    check("a pixel with alpha below 128 becomes the transparent 0x03ff",
+          struct.unpack("<2H", zlib.decompress(argb1555_from_png(half, True))) == (0x801F, KEY1555))
     check("without a permutation the rest is untouched", got[2] == raw7 and len(rep) == len(d))
     rgb_png = (PNG_SIG + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 5, 3, 8, 2, 0, 0, 0))
                + png_chunk(b"IDAT", zlib.compress(b"".join(b"\0" + bytes((1, 2, 3)) * 5 for _ in range(3)), 9))
@@ -547,7 +589,7 @@ def selftest():
             check(label, False)
         except ValueError:
             check(label, True)
-    check("images() lists number, format and size", [(n, f, w, h) for n, _, f, w, h, _ in images(d)] == [(0, FMT_PNG, 5, 3), (1, FMT_RGB565, 2, 2), (2, 0x07, 3, 2)])
+    check("images() lists number, format and size", [(n, f, w, h) for n, _, f, w, h, _ in images(d)] == [(0, FMT_PNG, 5, 3), (1, FMT_ARGB1555, 2, 2), (2, 0x07, 3, 2)])
     print("selftest:", "PASS" if ok else "FAIL")
     return 0 if ok else 1
 
@@ -589,8 +631,8 @@ def main(argv=None):
         with open(a.out_skn, "wb") as f:
             f.write(new)
     chk = skn_info.skn_parse(new)["assets"]
-    print("recoloured: %d PNG, %d RGB565, %d kept, %d replaced; section 3 uses %d of %d bytes" %
-          (st["png"], st["rgb565"], st["kept"], st["replaced"], st["bytes"], st["room"]))
+    print("recoloured: %d PNG, %d ARGB1555, %d kept, %d replaced; section 3 uses %d of %d bytes" %
+          (st["png"], st["argb1555"], st["kept"], st["replaced"], st["bytes"], st["room"]))
     if st["made_rgba"]:
         print("made RGBA: %d replacement PNG had no alpha channel (the firmware needs one)" % st["made_rgba"])
     print("check: %d assets, %d complete PNG, %d zlib streams" % (chk["count"], chk["png_complete"], chk["zlib_ok"]))
