@@ -45,8 +45,10 @@ b) swaps channels.
 1. List the pictures and their sizes:
    `python3 tools/skin_recolour.py CARD.img --list > images.txt`
    (number, width x height, format, size). Format `0x20` is PNG, `0x37` is an
-   RGB565 picture (the 800 x 480 background is number 381 on the EU 2011
-   card).
+   ARGB1555 picture (the 800 x 480 background is number 381 on the EU 2011
+   card); the tool converts your PNG to it (5 bits per colour; a pixel with
+   alpha below 128 becomes transparent where the factory picture has
+   transparency).
 2. Find what a screen uses: `docs/format/skins.md` lists the MENU, list,
    BACK and background numbers; a button is three pictures in a row (left,
    middle that is stretched, right), one triple per state (normal, pressed,

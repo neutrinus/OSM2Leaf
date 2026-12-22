@@ -257,3 +257,29 @@ three-slice family. Not tested in a car.
   --replace` turns any RGB replacement PNG into an opaque RGBA one
   (`png_rgba`, self-test "an RGB replacement PNG goes in as opaque RGBA").
   A skin built from skins/green-grid now has 0 PNG without alpha.
+
+### Addendum 7 (2026-12-22): format 0x37 is ARGB1555, not RGB565
+
+- A user's report: a navy background 381 came out greenish; red and green
+  were twice as bright, because the unit reads the words as RGB555 and the
+  tool wrote RGB565. Factory background vs emulator screen: mean error 0.8
+  (RGB555) vs 3.5 (RGB565) in the user's check; 0.15 vs 1.17 in ours
+  (bottom rows of the factory MENU screenshot).
+- All 108 width x height `0x37` images of the EU 2011 skin agree with
+  ARGB1555: 381 has bit 15 clear everywhere; the rest set bit 15 on every
+  opaque pixel, and every pixel with bit 15 clear is exactly `0x03ff`
+  (transparent).
+- Fix in `skin_recolour.py`: `argb1555_from_png` (5 bits per colour; bit 15
+  set and alpha < 128 -> `0x03ff` when the replaced picture has the opacity
+  bit, bit 15 clear for the background), `argb1555_green` and
+  `argb1555_perm` keep the opacity bit and `0x03ff`. The `--perm green`
+  recolour of the other 107 pictures used the RGB565 field layout before
+  (it mixed red's low bit into green).
+- Emulator: a test background with colour bars (red, green, blue, grey,
+  navy 10,20,90, brown, yellow) shows each bar within 5-bit rounding of the
+  PNG (navy 8,16,90).
+- `skins/green-grid/0381.png` was redrawn as the colours the unit showed
+  (RGB565 words read as RGB555), so the approved green look stays: the green
+  MENU in the emulator is pixel-identical to 2026-12-21 except 171 pixels of
+  the `ARMED` caption, which had bit 15 set by accident (blended) and are now
+  plain yellow.
