@@ -1,13 +1,14 @@
 # OSM2Leaf
 
-Tools and guides for the navigation unit of the **Nissan Leaf ZE0
-(2011–2012)**, a Clarion QY7 running Windows CE. Everything works on a copy
-of the unit's SD card image; the unit itself is touched only where a guide
-says so.
-
-Got a facelift Leaf (AZE0, 2013-2017)? Its unit is a Clarion QY8 with a 2014
-or 2017 map card, and most of this does not apply there: see
+Tools and guides for the navigation unit of the **Nissan Leaf**, a Clarion
+head unit running Windows CE. The three features below are written for the
+**ZE0 (2011–2012)** car and its QY7 unit, which is where everything here was
+tested. On the facelift car (**AZE0, 2013–2017**, a QY8 unit with a 2014 or
+2017 map card) most of them are unnecessary or need porting, but OSM maps do
+build: see
 [Does any of this work on a facelift Leaf?](#does-any-of-this-work-on-a-facelift-leaf).
+Everything works on a copy of the unit's SD card image; the unit itself is
+touched only where a guide says so.
 
 Three things you can do with this repository today:
 
