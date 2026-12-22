@@ -69,9 +69,9 @@ skin, write it once (see [Theme and Polish together](#theme-and-polish-together)
 
 **What it does.** A US unit refuses an EU 2011 card twice: the card's
 application build name and its map code differ from the unit's. The tools
-give the EU card your unit's values, skip the consent screen, transplant
-the US audio program so the equalizer works, and put the US radio control
-under the EU radio screen so FM plays. After a one-time `SRAM` reset
+give the EU card your unit's values, skip the consent screen, make the
+hidden service menu open, transplant the US audio program so the equalizer
+works, and put the US radio control under the EU radio screen so FM plays. After a one-time `SRAM` reset
 the EU map runs; after a few kilometres of driving the car shows its real
 position in Europe.
 
@@ -79,10 +79,14 @@ position in Europe.
 2026-11-24): map, routes, position after a short drive, clock, equalizer,
 key beeps, Bluetooth. FM radio works since 2026-12-21 (car test 3,
 [M1.67](docs/experiments/EXP-2026-12-21-M1.67-rbds-under-eu-skin.md)):
-radio screen "FM", frequency, presets, station name (RDS PS). **Limits:**
-only odd tenths tune (the US tuner raster, fixed in the unit), the TUNE·SEEK
-buttons and the RDS menu entries (PTY, AF, REG, TA) do nothing, PTY stays
-empty, AM is untested. The service menu opens after `tools/ze0_diagmenu.py patch` (step e below; car, 2026-12-21). One unit has been tested; the guide reads
+radio screen "FM", frequency, presets, station name (RDS PS). The hidden
+service menu opens as well, and only with the `ze0_diagmenu.py` patch of
+step b ([M6.29](docs/experiments/EXP-2026-12-21-M6.29-service-menu-eu-card.md)):
+an unpatched EU card leaves the map on screen.
+
+**Limits:** only odd tenths tune (the US tuner raster, fixed in the unit),
+the TUNE·SEEK buttons and the RDS menu entries (PTY, AF, REG, TA) do nothing,
+PTY stays empty, AM is untested. One unit has been tested; the guide reads
 the values from your own unit, so another NK1 build should work the same way.
 
 **You need:** the EU 2011 card image (or a card built from it, such as the
@@ -105,24 +109,24 @@ python3 tools/card_mapcode.py show --image card.img
 python3 tools/ze0_consent.py patch card.img --in-place
 python3 tools/ze0_consent.py verify card.img              # PASS
 
-# b) US Audio.exe into the EU card (equalizer, beeps); after a)
+# b) service menu: the EU DiagnosisCC.dll imports a function the US kernel
+#    lacks; open the menu with MAP x3, POWER x2, MAP within ~6 s
+python3 tools/ze0_diagmenu.py patch card.img --in-place
+python3 tools/ze0_diagmenu.py verify card.img             # PASS
+
+# c) US Audio.exe into the EU card (equalizer, beeps); after a)
 python3 tools/audio_transplant.py plan  card.img us_card_head.img
 python3 tools/audio_transplant.py apply card.img us_card_head.img --in-place
 
-# c) FM radio: US radio control under the EU skin; after b) and after any
+# d) FM radio: US radio control under the EU skin; after c) and after any
 #    skin tool (features 2 and 3), never with audio_rds_launch/rdscc_as_rbds
 python3 tools/rbds_eu_skin.py plan  card.img us_card_head.img
 python3 tools/rbds_eu_skin.py apply card.img us_card_head.img
 python3 tools/rbds_eu_skin.py show  card.img              # patched
 
-# d) your unit's map code and build name on the card
+# e) your unit's map code and build name on the card
 python3 tools/card_mapcode.py set --image card.img --from-nk1 nand_XXXXXXXX_XXXXXXXX.bin --dry-run
 python3 tools/card_mapcode.py set --image card.img --from-nk1 nand_XXXXXXXX_XXXXXXXX.bin --in-place
-
-# e) service menu (optional): the EU DiagnosisCC.dll imports a function the US
-#    kernel lacks; open it with MAP x3, POWER x2, MAP within ~6 s
-python3 tools/ze0_diagmenu.py patch card.img --in-place
-python3 tools/ze0_diagmenu.py verify card.img             # PASS
 ```
 
 Then on the unit:
