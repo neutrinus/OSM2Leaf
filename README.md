@@ -19,10 +19,11 @@ Poland OSM card from osm2clarion, the green theme, the Polish menus,
 Polish letters on the map and the Polish guidance voice, FM radio (odd tenths
 only, see feature 1) and the service menu.
 
-![The green grid theme: main MENU of the unit in leaf-hu-emulator](docs/img/readme/green-grid-menu.png)
+![The green grid theme: boot animation, then the unit's main MENU](docs/img/readme/boot-to-menu.gif)
 
-*The ready-made green grid theme (`skins/green-grid/`), the unit's main MENU
-as drawn by the emulator.*
+*The ready-made green grid theme (`skins/green-grid/`): its boot animation
+(the 35 frames of `skins/green-grid/boot/frames/` with the factory timing,
+5 s), then the unit's main MENU as drawn by the emulator.*
 
 "Emulator" means a full boot of the patched card in
 [leaf-hu-emulator](https://github.com/neutrinus/leaf-hu-emulator) with a real
