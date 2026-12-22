@@ -1,9 +1,14 @@
 # OSM2Leaf
 
-Tools and guides for the navigation unit of the **Nissan Leaf ZE0
-(2011–2012)**, a Clarion QY7 running Windows CE. Everything works on a copy
-of the unit's SD card image; the unit itself is touched only where a guide
-says so.
+Tools and guides for the navigation unit of the **Nissan Leaf**, a Clarion
+head unit running Windows CE. The three features below are written for the
+**ZE0 (2011–2012)** car and its QY7 unit, which is where everything here was
+tested. On the facelift car (**AZE0, 2013–2017**, a QY8 unit with a 2014 or
+2017 map card) most of them are unnecessary or need porting, but OSM maps do
+build: see
+[Does any of this work on a facelift Leaf?](#does-any-of-this-work-on-a-facelift-leaf).
+Everything works on a copy of the unit's SD card image; the unit itself is
+touched only where a guide says so.
 
 Three things you can do with this repository today:
 
@@ -346,6 +351,9 @@ can (next section).
   what needs this repository's card patches: chain badges and fuel stations
   on the map (`skins/green-grid/chain-badges/`, `tools/landmark_kinds.py`), and
   the Polish names for the Italian slot. The card works in a car (2026-12-21).
+  The same tools also update a country on a 2014 or 2017 QY8 card
+  (`format = "x08-03"`); what was tried is in
+  [Does any of this work on a facelift Leaf?](#does-any-of-this-work-on-a-facelift-leaf).
   The generator that lived here was removed on 2026-11-25.
 - **Emulator**: [neutrinus/leaf-hu-emulator](https://github.com/neutrinus/leaf-hu-emulator)
   (machine `clarion-qy7`) boots a card image with a unit flash, takes
@@ -363,6 +371,39 @@ can (next section).
   [docs/experiments/](docs/experiments/README.md).
 - **Contributing**: [AGENTS.md](AGENTS.md) (working rules) and
   [TODO.md](TODO.md) (task board).
+
+## Does any of this work on a facelift Leaf?
+
+The facelift car (AZE0, 2013-2017) carries a Clarion **QY8** unit with a 2014
+or 2017 European map card (`GEURX-...`), not the QY7 of 2011-2012. Checked on
+2026-12-22 in the emulator with a QY8202NA unit (firmware `G214ELNI.062`) and
+its Europe 2014 card (`GEURX-30-100-100`, DATA VERSION `14/11/17/01`):
+
+| | On a QY8 unit |
+| --- | --- |
+| [1. EU maps on a US Leaf](#1-eu-maps-on-a-us-leaf) | No equivalent here. Every step patches the 2011 kernel of a ZE0 unit: the map code and application name, the consent screen, `DiagnosisCC.dll`, the audio program and the radio control. A US QY8 unit is another firmware and was not looked at. |
+| [2. Your own theme](#2-your-own-theme) | Not portable as it stands. The QY8 skin is `ObjSubstance.skn` inside the ROM images in the first 455 MB of the card, not a file on a TFAT16 volume as on the 2011 card (the QY8 card's tail volume is an empty exFAT), so `skin_recolour.py` would have to unpack and repack a ROM file first. The opening animation is a plain file on the card (`/OPNG/MKR_OPNG/02/OIXXXVNI.004`) and looks easy to replace. |
+| [3. Polish instead of Italian](#3-polish-instead-of-italian) | Not needed. Polish is a factory language: Settings > Language lists `Polski`, the menus then read "Wybierz jezyk" with their own letters, and the card carries `SPEECH/PL` with the Polish guidance voice. |
+| [OSM maps](#other-things-in-this-repository) | Works. See below. |
+
+**OSM maps on a QY8 card.** osm2clarion reads these cards (`tools/cardinfo.py`,
+`build.py init`) and updates a country on them in area mode, with `format =
+"x08-03"` in the profile. A test on 2026-12-22 took the Poland profile, switched
+the format and rebuilt one tile (`B48R058R`, Lower Silesia) from an OSM extract
+on the stock Europe 2014 card: 106,600 ways, levels 1 to 5, turn restrictions,
+ramps and road labels, then `drive_check` and `card_check` pass. The card boots
+in the emulator and draws Wroclaw with its street names, Polish letters
+included, because a QY8 card is UTF-8 and needs none of the font-slot work the
+QY7 card does.
+
+What is not there yet:
+
+- `card_verify.py` fails on `mmain`: two bytes of the `MMAIN001.DAT` header sums
+  are not rewritten for a QY8 card (3,161 `HOUSE001` files it does not count).
+  The unit boots and draws the map anyway.
+- POI search is not rebuilt on QY8; the card keeps its own.
+- osm2clarion itself calls a country update on QY8 untested, and so is this:
+  nothing of it has been in a car.
 
 ## Community sources
 
