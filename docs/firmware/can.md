@@ -220,14 +220,22 @@ Names are the debug strings whose literal sits beside the code
 | `0x80202038` | `IOCTL_CAN_GET_DIAGRESULT` | `Consult.exe` `0x0001b200` | VERIFIED |
 | `0x80202040` | `IOCTL_CAN_CLEAR_DIAG` | `Consult.exe` `0x0001b2e4` | VERIFIED |
 | `0x80202070` | `IOCTL_CAN_WRITE_CYCLE` | `Vehicle.exe` `0x000340dc`, `0x00034180` | VERIFIED |
-| `0x80202020`, `0x80202028`, `0x8020202c`, `0x80202034` | unknown | no name string | UNKNOWN |
+| `0x80202020`, `0x80202028`, `0x80202034` | unknown | no name string | UNKNOWN |
 
 A client opens `CAN1:`, sets defaults, registers its ids (settings, then
 notice), starts each device, waits for the receive event and reads; it sends
 with `IOCTL_CAN_WRITE`. `Vehicle.exe`'s send routine `fn 0x0003a558` passes a
 12-byte input (device id byte at +0, buffer pointer at +4, size 1–8 at +8)
-and a 4-byte output (C-10717). The layouts of the registration inputs are not
-decoded.
+and a 4-byte output (C-10717).
+
+Registration, as far as our own client needs it (M1.70, L4;
+`tools/leafdash/candrv.h`): `SET_DEFDCB` takes the channel type (1 broadcast,
+2 diagnostic) and returns a 60-byte settings block. A diagnostic channel has
+the request id at +8 and the answer id at +12; a broadcast channel has the id
+at +12. `REG_SETTINGS` returns the device number, `0xff` when the id is taken.
+A diagnostic channel carries whole messages: the driver does the ISO-TP
+framing and asks for one frame at a time, `30 01 00` (C-10741). Ids outside
+the stock set are accepted by the driver (C-10742).
 
 ## 8. The unit as a diagnostic server (emulator, M1.68)
 
@@ -253,6 +261,7 @@ not.
 The manual names the four codes "CONTROL UNIT (AV)", "CAN COMM CIRC", "GPS
 ANTENNA CONN" and "CONTROL UNIT" (AV-62). Claims: C-10715, C-10716.
 
-Claims: C-7460–C-7469 (C-7469 retracted by C-10713), C-10711–C-10717.
+Claims: C-7460–C-7469 (C-7469 retracted by C-10713), C-10711–C-10717,
+C-10740–C-10744.
 Experiments: `docs/experiments/EXP-2026-11-22-M8.H49-can-uart.md`,
 `docs/experiments/EXP-2026-12-24-M1.68-vehicle-can-access.md`.

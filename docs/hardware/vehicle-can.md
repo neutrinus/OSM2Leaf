@@ -40,7 +40,7 @@ read at standstill decides both.
 
 | Idea | Needs | Main risk |
 | --- | --- | --- |
-| Battery page from received frames | own card program with a screen | scale factors need a comparison with LeafSpy |
+| Battery page from received frames | done for the emulator: LEAFDASH, see below | scale factors need a comparison with LeafSpy |
 | Cell voltages and full LBC data | the car test above | sub-microcontroller or gateway refuses |
 | Read fault codes of all control units | the car test above | read only; clearing codes is a separate decision |
 | CAN logger to the card | own card program | card writes; which ids exist |
@@ -48,6 +48,44 @@ read at standstill decides both.
 
 Rules for a first test: standstill, read services only, one request, no
 writes, a spare card.
+
+## The LEAFDASH screens (M1.70–M1.72)
+
+[`tools/leafdash/`](../../tools/leafdash/README.md) is a card program with
+five pages, opened in the hidden service menu under Confirmation/Adjustment ▸
+Vehicle Signals: battery with 96 cells, car view, acceleration, Light Off
+Delay, raw frames. It passed the emulator with a played car
+([battery](../experiments/EXP-2026-12-24-M1.70-battery-screen.md),
+[car](../experiments/EXP-2026-12-24-M1.71-car-view.md),
+[launch](../experiments/EXP-2026-12-24-M1.72-launch-view.md)). **It has not
+been in a car.**
+
+![battery page](img/leafdash-battery.png)
+![car page](img/leafdash-car.png)
+![launch page](img/leafdash-launch.png)
+
+No public source gives the temperature of the charger or of the charge
+socket, so the car page has no tile for them (C-10753).
+
+### First trial in the car
+
+Standstill, spare card, parking brake on, car in READY, LeafSpy unplugged (two
+testers at once would mix their answers).
+
+1. Card: `ze0_leafdash.py patch` and `verify` (PASS), see the README. Start the
+   unit; the map must come up as usual. If it does not, put the old card back.
+2. Service menu ▸ Confirmation/Adjustment ▸ Vehicle Signals. Our screen opens.
+   Put the car in R once: the screen must give way to the camera picture. If it
+   does not, press BACK and do not use the card while driving.
+3. RAW ▸ SAVE TO CARD. Then open one door, SAVE, close it; the same for side
+   lamps, high beam and lock. This checks the meanings of the car page.
+4. BATTERY ▸ READ CELLS once. Bars: OQ-45 is answered with yes. "No answer":
+   the sub-microcontroller or the gateway stops us. Any warning light in the
+   instrument cluster: STOP READING, BACK, note the time.
+5. CAR ▸ READ CAR once; note which tiles stay empty.
+6. LEAFDASH.TXT on the card holds the results. Compare SOH, Ah and cell
+   voltages with LeafSpy afterwards.
+7. COMFORT writes to the BCM. Try it last, one step up and one step back.
 
 ## Comfort: what your car offers
 
@@ -67,5 +105,5 @@ writes, a spare card.
    not change, the car refused; its other rows then do nothing until the unit
    restarts. If the page changes nothing for you, go back with `unpatch`.
 
-The patch passed the emulator with a played BCM (reported, unreported, refused
+`tools/ze0_comfort.py` passed the emulator with a played BCM (reported, unreported, refused
 and silent cases); it has not been in a car.

@@ -212,7 +212,8 @@ pending an execution check (L3/L4).
   the factory page shows and writes five items and the reset (C-10731). Light
   Off Delay stays hidden on an EU card: its flag is cleared at `0x00048ff2`
   and the EU skin has no row for it; the US card has the row (C-10732) but
-  none for the two door-lock items (C-10733).
+  none for the two door-lock items (C-10733). `tools/leafdash/` sets it on an
+  EU card through the factory dialogue (C-10745); steps and times: C-10746.
 - `EvTimerCC.dll` charge/climate timer: properties `StartTime`, `WeekInfo`,
   `EndTime`, `StopCapacity` (notification names `NotifyChargeUpdateStartTime`,
   `…WeekInfo`, `…EndTime`, `…StopCapacity`).

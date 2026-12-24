@@ -8090,3 +8090,28 @@ into three printed classes.
 | C-10734 | `mov #1,r1` at `0x00035b42` (`tools/ze0_comfort.py`) shows every Comfort row of the groups the control unit announces, and a tap on an unreported row sends its write. | VERIFIED (L4) | H | EXP-2026-12-24-M1.69-comfort-items O6, O7 |
 | C-10735 | After a refused write (`7F 3B 12`, tried four times) `Vehicle.exe` sends that control unit no further write until the unit restarts; the row keeps its value. | OBSERVED (L4) | M | EXP-2026-12-24-M1.69-comfort-items O7 |
 | C-10736 | A control unit that refuses `3B 20` after announcing a next group ends the dialogue, and the Comfort button stays grey. | OBSERVED (L4, forced case) | M | EXP-2026-12-24-M1.69-comfort-items O6 |
+
+## M1.70 — battery and service menu screen
+| ID | Claim | Status | Confidence | Evidence |
+| --- | --- | --- | --- | --- |
+| C-10740 | Every screen event of the EU 2011 program (.158) passes the import thunk `0x02c98bbc` of `ScreenStateCC.dll`; redirected to a loader in the dead handler `0x02b59828` (164 bytes) it loads a DLL from the card's FAT partition, and the unit starts and works as before when the DLL is missing (`tools/ze0_leafdash.py`). | VERIFIED (L4) | H | EXP-2026-12-24-M1.70-battery-screen O1, O6 |
+| C-10741 | A diagnostic channel of `CAN1:` (type 2) carries whole messages: the driver does the ISO-TP framing both ways and sends flow control `30 01 00`, one frame at a time. | VERIFIED (L4) | H | EXP-2026-12-24-M1.70-battery-screen O3 |
+| C-10742 | A second client of `CAN1:` can register ids outside the stock set, as request/answer pair (`0x79B`/`0x7BB`) and as broadcast id (type 1, `0x385`); an id that another client holds (`0x72E`) is refused. | VERIFIED (L4) | H | EXP-2026-12-24-M1.70-battery-screen O3, O4 |
+| C-10743 | `LEAFDASH.DLL`, opened from the service menu's Vehicle Signals, shows 96 played cell voltages, shunts, SOC, Ah, Hx, pack voltage, current and temperatures from `21 01`, `21 02`, `21 04`, `21 06`; BACK returns to the menu. | VERIFIED (L4, played battery) | H | EXP-2026-12-24-M1.70-battery-screen O2, O5 |
+| C-10744 | A table in RAM holds the last frame of each id registered at the CAN driver, `0x5c` bytes per record: 25 records of the factory programs from `0x260` on, then those of our own channels. Our program finds it by the id order and can read it only in kernel mode. | OBSERVED (L4) | M | EXP-2026-12-24-M1.70-battery-screen O7, O8 |
+| C-10745 | Light Off Delay can be set on an EU 2011 card through the factory dialogue: messages `0x406` (down) and `0x407` (up) to `Vehicle.exe` send `3B 39 <code>`, and the step is byte 11 of the shared Comfort block; needs the store at `0x00048ff2` removed. | VERIFIED (L4, played BCM) | H | EXP-2026-12-24-M1.70-battery-screen O9 |
+| C-10746 | Steps 0 to 7 of Light Off Delay carry the codes 1, 2, 0, 3, 4, 5, 6, 7 (`Vehicle.exe` table `0x0001c46c`); by the service manual's "ILL DELAY SET" list, mode = code + 1, they are off, 30, 45, 60, 90, 120, 150, 180 s. | HYPOTHESIS (table read; the pairing with the manual is ours) | M | EXP-2026-12-24-M1.70-battery-screen O9 |
+
+## M1.71 — car view
+| ID | Claim | Status | Confidence | Evidence |
+| --- | --- | --- | --- | --- |
+| C-10750 | Doors, lamps, lock (`0x60D`), gear (`0x421`), parking brake and odometer (`0x5C5`), outside temperature and climate power (`0x510`), battery temperature (`0x5B3`) and motor power (`0x260`) can be drawn from frames the unit already receives; layouts from public sources for later cars. | HYPOTHESIS for a 2011 car; path VERIFIED (L4) | M | EXP-2026-12-24-M1.71-car-view O1, O2 |
+| C-10751 | Tyre pressures (`0x385`, bytes 2–5, psi/4) need one more broadcast id, which our program registers itself. | HYPOTHESIS for a 2011 car; path VERIFIED (L4) | M | EXP-2026-12-24-M1.71-car-view O1, O2 |
+| C-10752 | Motor temperature, compressor, PTC, 12 V battery, charger output and plug state need read requests `22 xx xx` to VCM and inverter, known from a list for a 2018 car. | HYPOTHESIS for a 2011 car; path VERIFIED (L4) | L | EXP-2026-12-24-M1.71-car-view O1, O2 |
+| C-10753 | No public source was found for a request that gives the temperature of the on-board charger or of the charge socket. | OBSERVED (search of OVMS and leaf_can_bus_messages) | M | EXP-2026-12-24-M1.71-car-view O1 |
+
+## M1.72 — launch view
+| ID | Claim | Status | Confidence | Evidence |
+| --- | --- | --- | --- | --- |
+| C-10760 | The LAUNCH page times 0–60 and 0–100 km/h from broadcast `0x280` within 0.04 s of the played ramp (two runs). | VERIFIED (L4) | H | EXP-2026-12-24-M1.72-launch-view O1 |
+| C-10761 | The speed in the 44-byte `OBJ_GpsInfo` object is the 32-bit word at offset 28, in 0.1 km/h. | VERIFIED (L4, one value besides standstill) | M | EXP-2026-12-24-M1.72-launch-view O3 |

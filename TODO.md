@@ -848,8 +848,8 @@
   - Claims: C-10730–C-10739
   - Result: EXP-2026-12-24-M1.69-comfort-items; `0x50A` byte 1 bit 4 starts it; five items and the reset work on the factory program; `tools/ze0_comfort.py` shows the unreported ones; Light Off Delay has no row in the EU skin; car check open
 
-- [ ] **M1.70 — Battery diagnostics screen behind a button of the service menu, with a cell voltage chart**
-  - Status: in progress · Owner: claude/project-thread-wn6f40 · Critical: no · Pair: solo
+- [x] **M1.70 — Battery diagnostics screen behind a button of the service menu, with a cell voltage chart**
+  - Status: done · Owner: claude/project-thread-wn6f40 · Critical: no · Pair: solo
   - Depends: M1.68, M1.69
   - Goal: a program on the card, opened from the service menu, that draws battery state and a bar per cell pair as LeafSpy does (owner request 2026-12-24); the same program is the base for M1.71 and M1.72.
   - Precheck: `python3 tools/vcan_reg.py table IMG` lists `0x5B3` and `0x5C0`.
@@ -859,9 +859,10 @@
   - Stop: two sessions.
   - Falsifier: a program started from the card cannot draw over the AUI layer or cannot receive an id outside the stock set in the emulator.
   - Claims: C-10740–C-10749
+  - Result: EXP-2026-12-24-M1.70-battery-screen; LEAFDASH.DLL opens from Vehicle Signals, 96 played cells as bars, BACK returns (L4 PASS); car trial plan for OQ-45 in docs/hardware/vehicle-can.md
 
-- [ ] **M1.71 — Car view: tyre pressures, temperatures, doors, lights, compressor and PTC, charger, motor**
-  - Status: open · Owner: — · Critical: no · Pair: solo
+- [x] **M1.71 — Car view: tyre pressures, temperatures, doors, lights, compressor and PTC, charger, motor**
+  - Status: done · Owner: — · Critical: no · Pair: solo
   - Depends: M1.70
   - Goal: one screen with the car drawn from above and its live state (owner request 2026-12-24).
   - Scope: which of the values are in the 25 received frames, which need another broadcast id and which need a request; then the screen.
@@ -870,9 +871,10 @@
   - Stop: two sessions.
   - Falsifier: a value listed as received does not change on the screen when its frame is played.
   - Claims: C-10750–C-10759
+  - Result: EXP-2026-12-24-M1.71-car-view; value table with sources, played states shown (L4 PASS); charger and socket temperature: no public source; meanings open until a car trial
 
-- [ ] **M1.72 — Launch control view: acceleration in g, GPS speed, time to 60 and 100 km/h**
-  - Status: open · Owner: — · Critical: no · Pair: solo
+- [x] **M1.72 — Launch control view: acceleration in g, GPS speed, time to 60 and 100 km/h**
+  - Status: done · Owner: — · Critical: no · Pair: solo
   - Depends: M1.70
   - Goal: a screen that arms at standstill, starts by itself and stops the clock at 60 and 100 km/h (owner request 2026-12-24).
   - Scope: speed from the GPS receiver and from the vehicle CAN, acceleration from their change; display only, nothing sent to the car.
@@ -881,6 +883,7 @@
   - Stop: one session.
   - Falsifier: the shown time differs from the played ramp by more than one GPS period.
   - Claims: C-10760–C-10769
+  - Result: EXP-2026-12-24-M1.72-launch-view; 0-60 and 0-100 within 0.04 s of the played ramp (L4 PASS), GPS speed at offset 28
 
 - [ ] **H120 — Three checks that say PASS when nothing was checked (found by running the tools on a clean host)**
   - Status: open · Owner: — · Critical: no · Pair: required

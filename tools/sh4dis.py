@@ -792,14 +792,14 @@ def oracle_decode_one(oracle, code, va):
             name = tf.name
         try:
             p = subprocess.run(
-                [obj, "-D", "-b", "binary", "-m", "sh4", "--adjust-vma=%d" % va, name],
+                [obj, "-D", "-EL", "-b", "binary", "-m", "sh4", "--adjust-vma=%d" % va, name],
                 capture_output=True, text=True, timeout=10)
             for line in p.stdout.splitlines():
                 if line.strip().startswith("%x:" % va):
                     # "   3778b2:\t0b 43       \tjsr\t@r3"
                     parts = line.split("\t")
                     if len(parts) >= 3:
-                        return True, " ".join(parts[-1].split())
+                        return True, " ".join(" ".join(parts[2:]).split())
             return False, "objdump: no line for 0x%x: %s" % (va, p.stdout.strip()[-120:])
         except Exception as exc:
             return False, "objdump error: %s" % exc
