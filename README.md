@@ -15,7 +15,7 @@ Three things you can do with this repository today:
 | | What you get | Tested |
 | --- | --- | --- |
 | [1. EU maps on a US Leaf](#1-eu-maps-on-a-us-leaf) | A US 2011–2012 unit boots an EU map card: European map, routes, GPS position, FM radio | **in a car** (US unit in Wrocław, 2026-11-24; radio 2026-12-21) |
-| [2. Your own theme](#2-your-own-theme) | New menu skin, boot animation, map icons, car mark (a ready green "terminal" theme is included) | **in a car** (2026-12-21) |
+| [2. Your own theme](#2-your-own-theme) | New menu skin, boot animation, map icons, car mark (a ready green "terminal" theme and [twenty more to pick from](skins/themes/README.md) are included) | **in a car** (2026-12-21) |
 | [3. Polish instead of Italian](#3-polish-instead-of-italian) | Polish menus, country names and guidance voice in the Italian language slot | **in a car** (2026-12-21): menus and the Polish voice |
 | [OSM maps of Poland](#other-things-in-this-repository) | Today's roads, addresses, POI, chargers, cameras and background of Poland from OpenStreetMap, built with osm2clarion | **in a car** (2026-12-21) |
 
@@ -42,7 +42,7 @@ unit's flash: the screens and the voice were checked there, not yet in a car.
   bs=4M`). Keep the original card and the original image untouched; every
   command below works on a copy.
 - Python 3 and a clone of this repository. Most tools are standard library
-  only; the theme tools need Pillow, the Polish voice needs `piper-tts`.
+  only; the theme tools need Pillow (the ready-made themes also numpy), the Polish voice needs `piper-tts`.
 - A way to copy single files out of the card image: mtools, with the map
   partition at byte offset `104858624` (`0x06400400`):
   `mcopy -i card.img@@104858624 ::/SPEECH/BE/GID/SBE00000.GID .`
@@ -201,6 +201,32 @@ python3 tools/navi_icons.py card.img green --write
 python3 tools/navi_icons.py card.img replace skins/green-grid/map-icons --write
 python3 tools/rom_png.py card.img replace skins/green-grid/car-leaf --write
 ```
+
+### Twenty more ready-made themes
+
+Not everyone wants a green terminal. `tools/theme_make.py` draws twenty more
+themes, each with its own background, button shape, colours and a matching
+boot animation: Aurora, Sunset, Ocean, Forest, Desert, Sakura, Deco gold,
+Carbon, Alpine, Cosmos, Blueprint, Pixel, Walnut, Vinyl, Neon city, Frost,
+Botanic, Atlas, Electric and Confetti.
+**[The gallery](skins/themes/README.md)** shows the boot animation and three
+screens of each.
+
+[![The MENU screen of the twenty themes](docs/img/readme/themes.png)](skins/themes/README.md)
+
+```bash
+python3 tools/theme_make.py list
+python3 tools/theme_make.py apply sunset card.img \
+    --factory-skn factory.skn --factory-anim factory-anim.001
+```
+
+`apply` keeps the card's skin and boot animation in the two files first (if
+they do not exist yet) and then writes the theme; run it again with another
+name to switch. It needs Pillow 10.1 or newer and numpy. All twenty were
+booted in the emulator on an EU 2011 card
+([EXP H162](docs/experiments/EXP-2026-12-24-H162-theme-pack.md)); none has
+been in a car yet. They change the menu skin and the boot animation, not the
+map icons or the car mark.
 
 **Your own pictures:** `skin_recolour.py card.img --list` prints every
 picture's number, size and format; draw `NNNN.png` files of exactly that size
