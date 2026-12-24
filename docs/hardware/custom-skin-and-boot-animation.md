@@ -42,6 +42,38 @@ python3 tools/skin_recolour.py CARD.img --from-skn factory.skn --perm green \
 `--perm rgb` keeps the factory colours; `--perm rbg` (or any order of r, g,
 b) swaps channels.
 
+### Ready-made: twenty more themes
+
+`tools/theme_make.py` draws twenty themes (gallery with previews:
+[`skins/themes/README.md`](../../skins/themes/README.md)). One command writes
+a theme's skin and its boot animation:
+
+```bash
+python3 tools/theme_make.py list
+python3 tools/theme_make.py apply sunset CARD.img --factory-skn factory.skn --factory-anim factory-anim.001
+```
+
+`--factory-skn` is read if the file exists and saved from the card if not;
+`--factory-anim` likewise for the boot animation; `--no-boot` leaves the
+animation alone. A theme is made of three things:
+
+- the pictures of `skins/green-grid/` redrawn (`theme_make.py build NAME -o
+  DIR` writes them and the 35 boot frames into a folder): buttons, list rows,
+  pop-up boxes and scroll buttons in the theme's shape and colours, icons and
+  gauges in its colours, its own background (dithered to the 5 bits per
+  colour the unit stores) and title/help bars;
+- a tint for every other factory picture: `skin_recolour.py --tint
+  RRGGBB,RRGGBB` turns the factory blue into the first colour and the factory
+  orange into the second (greys stay; shades stay smooth, so the pictures
+  pack to about their old size);
+- the boot animation, drawn with flat colours so that it stays under the
+  unit's limit (the tool reduces the colours further if a theme needs it).
+
+To make your own theme, copy one `Theme(...)` entry and its two drawing
+functions in `tools/theme_defs.py`, and look at it without a card with
+`theme_make.py sheet NAME -o x.png` and `theme_make.py frames NAME -o y.png`.
+Needs Pillow 10.1 or newer and numpy. Emulator only so far (EXP H162).
+
 ### Your own pictures
 
 1. List the pictures and their sizes:

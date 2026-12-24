@@ -25,6 +25,11 @@ so the file's cluster chain on the card is written back in place.  A channel
 permutation is done on the PNG's filtered bytes (PNG filters work per channel),
 so every row keeps its filter and the stream packs to about its old size.
 
+``--tint RRGGBB,RRGGBB`` recolours instead: the factory blue becomes the
+first colour and the factory orange the second (``make_tint``; greys stay and
+shades stay smooth, so the images still fit).  ``tools/theme_make.py`` uses
+it for its ready-made themes (EXP H162).
+
 ``--list`` prints every image with its number; ``--replace DIR`` puts the
 files ``DIR/NNNN.png`` in place of the images with those numbers (same width
 and height; 8-bit RGB or RGBA; an ARGB1555 image is converted).  ``--perm rgb``
@@ -278,6 +283,97 @@ def argb1555_green(blob):
     return _pack_words(v)
 
 
+def _hex(c):
+    c = c.lstrip("#")
+    if len(c) != 6:
+        raise ValueError("colour %r is not rrggbb" % c)
+    return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def make_tint(main, accent):
+    """Pixel map of --tint: factory blue -> `main`, factory orange -> `accent`.
+
+    A pixel is white (its lowest channel) plus shares of the two pure hues
+    next to it on the colour wheel (red, yellow, green, cyan, blue, magenta);
+    each pure hue gets a new colour and the shares stay.  Greys do not
+    change, and the map is linear inside each sixth of the wheel, so smooth
+    shades stay smooth."""
+    def mix(a, b, t):
+        return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
+    white, black = (255, 255, 255), (0, 0, 0)
+    hue = {"b": main, "c": mix(main, white, 0.5), "g": mix(main, white, 0.3),
+           "r": mix(accent, black, 0.2), "y": mix(accent, white, 0.3), "m": mix(main, accent, 0.5)}
+    cache = {}
+
+    def f(r, g, b):
+        key = r << 16 | g << 8 | b
+        v = cache.get(key)
+        if v is None:
+            if r >= g >= b:
+                w, a1, h1, a2, h2 = b, r - g, "r", g - b, "y"
+            elif r >= b > g:
+                w, a1, h1, a2, h2 = g, r - b, "r", b - g, "m"
+            elif g > r >= b:
+                w, a1, h1, a2, h2 = b, g - r, "g", r - b, "y"
+            elif g >= b > r:
+                w, a1, h1, a2, h2 = r, g - b, "g", b - r, "c"
+            elif b > g >= r:
+                w, a1, h1, a2, h2 = r, b - g, "b", g - r, "c"
+            else:
+                w, a1, h1, a2, h2 = g, b - r, "b", r - g, "m"
+            c1, c2 = hue[h1], hue[h2]
+            v = cache[key] = tuple(min(255, int(w + (a1 * c1[i] + a2 * c2[i]) / 255 + 0.5)) for i in range(3))
+        return v
+    return f
+
+
+def png_tint(blob, f):
+    """PNG with every pixel passed through f(r, g, b); rows keep their filter types."""
+    cs = list(png_chunks(blob))
+    w, h, depth, ctype, _, _, lace = struct.unpack(">IIBBBBB", cs[0][1])
+    if depth != 8 or lace or ctype not in (2, 3, 6):
+        return blob
+    out = []
+    if ctype == 3:
+        for t, d in cs:
+            if t == b"PLTE":
+                p = bytearray(d)
+                for i in range(0, len(d) - 2, 3):
+                    p[i:i + 3] = bytes(f(d[i], d[i + 1], d[i + 2]))
+                d = bytes(p)
+            out.append((t, d))
+        return PNG_SIG + b"".join(png_chunk(t, d) for t, d in out)
+    bpp = 3 if ctype == 2 else 4
+    raw = zlib.decompress(b"".join(d for t, d in cs if t == b"IDAT"))
+    if len(raw) != (1 + w * bpp) * h:
+        return blob
+    types, rows = _unfilter(raw, w, h, bpp)
+    for row in rows:
+        for i in range(0, len(row), bpp):
+            row[i:i + 3] = bytes(f(row[i], row[i + 1], row[i + 2]))
+    z = zlib.compress(_filter(types, rows, bpp), 9)
+    done = False
+    for t, d in cs:
+        if t == b"IDAT":
+            if not done:
+                out.append((t, z))
+                done = True
+        elif t not in DROP:
+            out.append((t, d))
+    return PNG_SIG + b"".join(png_chunk(t, d) for t, d in out)
+
+
+def argb1555_tint(blob, f):
+    """Like png_tint; the opacity bit and the transparent 0x03ff stay."""
+    v = _words(blob)
+    for k, x in enumerate(v):
+        if x != KEY1555:
+            r, g, b = x >> 10 & 31, x >> 5 & 31, x & 31
+            r, g, b = f(r << 3 | r >> 2, g << 3 | g >> 2, b << 3 | b >> 2)
+            v[k] = x & 0x8000 | r >> 3 << 10 | g >> 3 << 5 | b >> 3
+    return _pack_words(v)
+
+
 GREEN = "green"     # in place of a channel order
 
 
@@ -411,13 +507,14 @@ def recolour(d, perm, repl=None):
             new = blob
             st["kept"] += 1
         elif blob[:8] == PNG_SIG:
-            new = png_green(blob) if perm == GREEN else png_perm(blob, perm)
+            new = png_green(blob) if perm == GREEN else png_tint(blob, perm) if callable(perm) else png_perm(blob, perm)
             st["png"] += 1
         elif fmt == FMT_ARGB1555 and blob[:1] == b"\x78" and len(zlib.decompress(blob)) != 2 * int.from_bytes(d[recs[o][0] + 12:recs[o][0] + 14], "little") * int.from_bytes(d[recs[o][0] + 14:recs[o][0] + 16], "little"):
             new = blob          # not width x height pixels (EU 2011: image 3118); left alone
             st["kept"] += 1
         elif fmt == FMT_ARGB1555 and blob[:1] == b"\x78":
-            new = argb1555_green(blob) if perm == GREEN else argb1555_perm(blob, perm)
+            new = (argb1555_green(blob) if perm == GREEN else argb1555_tint(blob, perm) if callable(perm)
+                   else argb1555_perm(blob, perm))
             st["argb1555"] += 1
         else:
             new = blob
@@ -543,6 +640,11 @@ def selftest():
         check("a skin whose images do not fit is refused", True)
     finally:
         png_perm = keep
+    # --tint
+    tf = make_tint((255, 0, 128), (0, 200, 100))
+    check("tint: pure blue becomes the main colour, grey stays grey",
+          tf(0, 0, 255) == (255, 0, 128) and tf(90, 90, 90) == (90, 90, 90) and tf(0, 0, 0) == (0, 0, 0))
+    check("tint: orange (255,128,0) lands near the accent", all(abs(x - y) < 60 for x, y in zip(tf(255, 128, 0), (0, 200, 100))))
     # --perm green
     for ft in range(5):
         rows0 = [bytearray((10, 20, 200, 255, 250, 140, 0, 255, 7, 9, 8, 1)), bytearray((1, 2, 3, 4, 90, 80, 70, 60, 0, 255, 0, 9))]
@@ -631,6 +733,8 @@ def main(argv=None):
     ap.add_argument("image", nargs="?", help="card image")
     ap.add_argument("--perm", default="rbg", help="channel order of the new image, e.g. rbg: new green = old blue; "
                     "or 'green': blue turns green, orange stays (green = max(g, b), blue = min(g, b))")
+    ap.add_argument("--tint", metavar="RRGGBB,RRGGBB", help="instead of --perm: the factory blue turns into the "
+                    "first colour, the factory orange into the second (tools/theme_make.py uses this)")
     ap.add_argument("--from-skn", help="start from this .skn (a factory copy) instead of the card's")
     ap.add_argument("--save-skn", help="write the card's current .skn here before anything else")
     ap.add_argument("--replace", metavar="DIR", help="put the images NNNN.png of this folder in (after the recolour)")
@@ -660,6 +764,12 @@ def main(argv=None):
             print("%04d  %4dx%-4d  format %#04x  %7d bytes  at %#x" % (n, w, h, fmt, ln, off))
         return 0
     perm = None if a.perm == "rgb" else GREEN if a.perm == GREEN else tuple("rgb".index(c) for c in a.perm)
+    if a.tint:
+        try:
+            main_c, accent_c = (_hex(c) for c in a.tint.split(","))
+        except ValueError as e:
+            ap.error("--tint needs two colours, rrggbb,rrggbb (%s)" % e)
+        perm = make_tint(main_c, accent_c)
     new, st = recolour(src, perm, replacements(a.replace) if a.replace else None)
     tsv = texts_file(a.replace, a.texts, a.no_texts)
     if tsv:
