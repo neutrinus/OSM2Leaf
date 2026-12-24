@@ -215,6 +215,7 @@ Names are the debug strings whose literal sits beside the code
 | `0x80202010` | `IOCTL_CAN_STOPDEV` | `Antitheft.exe` `0x00013fc0` | VERIFIED |
 | `0x80202014` | `IOCTL_CAN_READ` | `Antitheft.exe` `0x00014098` | VERIFIED |
 | `0x80202018` | `IOCTL_CAN_WRITE` | `Antitheft.exe` `0x00014198`; `Vehicle.exe` `0x0003a630` beside `VCAN MGR_Diag / send error` | VERIFIED |
+| `0x8020202c` | `IOCTL_CAN_SET_DIAGMUX` (name by its pair, no string) | `Consult.exe` `fn 0x0001deb4`: passes on `0x50A` byte 1 bit 4; read back with `0x80202030`, gates the Comfort dialogue | VERIFIED (L4, C-10730) |
 | `0x80202030` | `IOCTL_CAN_GET_DIAGMUX` | `Consult.exe` `0x00019cec` | VERIFIED |
 | `0x80202038` | `IOCTL_CAN_GET_DIAGRESULT` | `Consult.exe` `0x0001b200` | VERIFIED |
 | `0x80202040` | `IOCTL_CAN_CLEAR_DIAG` | `Consult.exe` `0x0001b2e4` | VERIFIED |

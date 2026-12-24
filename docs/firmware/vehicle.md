@@ -207,8 +207,12 @@ pending an execution check (L3/L4).
   | Intelligent Key Lock/Unlock | "SMART" | `12` |
   | IT-Reset | both | `1F` |
 
-  No exchange was seen in the emulator, where nothing answers and Settings
-  shows Comfort greyed out.
+  The dialogue starts when the car sends `0x50A` with bit 4 of byte 1 set
+  (C-10730). With `tools/comfort_bcm.py` playing the two units in the emulator
+  the factory page shows and writes five items and the reset (C-10731). Light
+  Off Delay stays hidden on an EU card: its flag is cleared at `0x00048ff2`
+  and the EU skin has no row for it; the US card has the row (C-10732) but
+  none for the two door-lock items (C-10733).
 - `EvTimerCC.dll` charge/climate timer: properties `StartTime`, `WeekInfo`,
   `EndTime`, `StopCapacity` (notification names `NotifyChargeUpdateStartTime`,
   `…WeekInfo`, `…EndTime`, `…StopCapacity`).
@@ -227,9 +231,11 @@ pending an execution check (L3/L4).
   ([`can.md`](can.md) §7). Whether the real microcontroller accepts an id
   outside the stock set is not tested. Correction (M1.68): this page used to
   say that a frame must first be enabled in the microcontroller.
-- A Comfort item the car does not show cannot simply be switched on: the
-  control unit has already answered that it does not support the identifier
-  (§5).
+- `tools/ze0_comfort.py` shows Comfort items that the car does not report and
+  sends their writes (C-10734). The control unit has then already answered
+  that it does not support the identifier, so a refusal is likely; it leaves
+  the setting as it was and stops writes to that unit until the next start
+  (C-10735).
 
 ## 7. Differences between builds
 

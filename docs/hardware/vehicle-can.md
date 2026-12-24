@@ -44,7 +44,28 @@ read at standstill decides both.
 | Cell voltages and full LBC data | the car test above | sub-microcontroller or gateway refuses |
 | Read fault codes of all control units | the car test above | read only; clearing codes is a separate decision |
 | CAN logger to the card | own card program | card writes; which ids exist |
-| More Comfort items | nothing to unlock on the card | the BCM decides what it supports |
+| More Comfort items | `tools/ze0_comfort.py` on a spare card, see below | the BCM decides what it supports |
 
 Rules for a first test: standstill, read services only, one request, no
 writes, a spare card.
+
+## Comfort: what your car offers
+
+1. **Factory card first.** Open Settings ▸ Comfort with the car on and note
+   the rows. The car reports what it supports, and the unit shows only that.
+   A US card has no rows for Selective Door Unlock and Intelligent Key
+   Lock/Unlock, an EU card has none for Light Off Delay.
+2. **Trial of the missing rows**, on a spare card, at standstill:
+
+   ```bash
+   python3 tools/ze0_comfort.py patch card.img --in-place
+   python3 tools/ze0_comfort.py verify card.img            # PASS
+   ```
+
+   Note the present values, then tap one new row once. If it changes, test
+   what it does at the car and set it back if you do not want it. If it does
+   not change, the car refused; its other rows then do nothing until the unit
+   restarts. If the page changes nothing for you, go back with `unpatch`.
+
+The patch passed the emulator with a played BCM (reported, unreported, refused
+and silent cases); it has not been in a car.
