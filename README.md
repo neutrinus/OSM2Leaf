@@ -395,10 +395,15 @@ can (next section).
   [claims ledger](docs/research/claims.md) for what is fact and what is a
   hypothesis. Every experiment is in
   [docs/experiments/](docs/experiments/README.md).
-- **Contributing**: [AGENTS.md](AGENTS.md) (working rules) and
-  [TODO.md](TODO.md) (task board).
+- **Contributing**: [AGENTS.md](AGENTS.md) (working rules and where each
+  kind of work lives); [TODO.md](TODO.md) keeps open questions and task
+  history.
 
 ## Does any of this work on a facelift Leaf?
+
+Further QY8 work continues in the fork
+[drrcastro/OSM2Leaf](https://github.com/drrcastro/OSM2Leaf); this section is
+what was checked here.
 
 The facelift car (AZE0, 2013-2017) carries a Clarion **QY8** unit with a 2014
 or 2017 European map card (`GEURX-...`), not the QY7 of 2011-2012. Checked on
