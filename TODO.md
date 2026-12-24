@@ -823,6 +823,68 @@
   - Claims: C-10630–C-10639
   - Result: EXP-2026-12-21-M1.67-rbds-under-eu-skin; micom reports FM as RBDS 0x67 (car symptom reproduced); tools/rbds_eu_skin.py puts the US RBDS_CC in the RDSCC slot with RDS DISPIDs, RDS event names, GetCurrentIntr stub, band getters + NotifyCurrentBand and an Invoke wrapper for RDS-only getters; USA frames are BCD 10 kHz, so no scaling (the first build's x10 was wrong, O11); emulator: EU radio screen titled FM, 98.7 MHz live, presets, Menu/Info, 0 skin errors; bezel TUNE/SEEK does not tune (O14); station name, map pop-up text, AM open; car test open
 
+- [x] **M1.68 — Vehicle CAN from the card programs: buses, sub-CPU messages, `CAN1:` calls, diagnostic server, and what a card program could add**
+  - Status: done · Owner: claude/project-thread-wn6f40 · Critical: no · Pair: solo
+  - Depends: — (owner request 2026-12-24)
+  - Goal: say which CAN buses the ZE0 head unit reaches, which frames the card firmware registers and transmits, and whether a card program could read LeafSpy-class battery data and other diagnostics, as the basis for the owner's choice of further mods.
+  - Precheck: `python3 tools/cerom.py --image-start 0x200200 IMG sections Vehicle.exe` lists the module on the EU 2011 card.
+  - Scope: service-manual wiring and CONSULT lists (read, not committed); static reads of EU 2011 `Vehicle.exe`, `Consult.exe`, `ComfortCC.dll`; leaf-hu-emulator runs with the sub-CPU trace. No program written for the unit, nothing sent to a car, no vendor bytes committed.
+  - Input: EU 2011 card image, anonymous unit flash (`tools/unitflash_anon.py`), neutrinus/leaf-hu-emulator (`-d guest_errors`, `can-rx`, `vcan-rx`), dalathegreat/leaf_can_bus_messages, wbielak-stack/OSM2Leaf `leafmod`.
+  - Done when: an EXP with the registered ID list from an emulator trace compared with the static table, one diagnostic exchange shown on the sub-CPU transmit path, the `CAN1:` control codes with VAs, and the open car test stated; `docs/firmware/can.md` and `docs/firmware/vehicle.md` corrected; claims.
+  - Stop: one session.
+  - Falsifier: the trace registers IDs that differ from the `Vehicle.exe` table, or the unit's diagnostic answers do not pass through the sub-CPU transmit message.
+  - Claims: C-10710–C-10721
+  - Result: EXP-2026-12-24-M1.68-vehicle-can-access; 25 receive ids, trace equals table (PASS); `0x747` answered through the sub-CPU transmit message; `CAN1:` codes named; car test open (OQ-45)
+
+- [x] **M1.69 — Settings > Comfort: what starts the dialogue, which items can be set, and a patch for the hidden ones**
+  - Status: done · Owner: claude/project-thread-wn6f40 · Critical: no · Pair: solo
+  - Depends: M1.68
+  - Goal: make the extra Comfort settings usable from the menu (owner request 2026-12-24), or say which ones the car decides.
+  - Scope: static reads of EU and US 2011 `Vehicle.exe`, `Consult.exe`, the kernel's `CAN.dll` and both skins; emulator runs with a script that plays the BCM. Nothing sent to a car.
+  - Input: EU 2011 card image, US 2011 image A and skin, anonymous unit flash, neutrinus/leaf-hu-emulator with `vcan-rx`.
+  - Done when: an emulator run in which each shown item sends its write, a card patch tool with a selftest, tested also against refusals, and a car check written down; claims; OQ-46 answered.
+  - Stop: one session.
+  - Falsifier: a shown item sends nothing when tapped.
+  - Claims: C-10730–C-10739
+  - Result: EXP-2026-12-24-M1.69-comfort-items; `0x50A` byte 1 bit 4 starts it; five items and the reset work on the factory program; `tools/ze0_comfort.py` shows the unreported ones; Light Off Delay has no row in the EU skin; car check open
+
+- [x] **M1.70 — Battery diagnostics screen behind a button of the service menu, with a cell voltage chart**
+  - Status: done · Owner: claude/project-thread-wn6f40 · Critical: no · Pair: solo
+  - Depends: M1.68, M1.69
+  - Goal: a program on the card, opened from the service menu, that draws battery state and a bar per cell pair as LeafSpy does (owner request 2026-12-24); the same program is the base for M1.71 and M1.72.
+  - Precheck: `python3 tools/vcan_reg.py table IMG` lists `0x5B3` and `0x5C0`.
+  - Scope: program loading and a drawing surface on the .158 card, a `CAN1:` client, a script that plays the battery controller in the emulator. Read services only.
+  - Input: EU 2011 card image, anonymous unit flash, neutrinus/leaf-hu-emulator, wbielak-stack/OSM2Leaf `leafmod` 0.6.0 (loader and display plane for .181).
+  - Done when: an emulator run in which the button opens the screen, 96 cell values played on `0x7BB` show as bars, and BACK returns to the menu; an EXP; a car test plan for OQ-45.
+  - Stop: two sessions.
+  - Falsifier: a program started from the card cannot draw over the AUI layer or cannot receive an id outside the stock set in the emulator.
+  - Claims: C-10740–C-10749
+  - Result: EXP-2026-12-24-M1.70-battery-screen; LEAFDASH.DLL opens from Vehicle Signals, 96 played cells as bars, BACK returns (L4 PASS); car trial plan for OQ-45 in docs/hardware/vehicle-can.md
+
+- [x] **M1.71 — Car view: tyre pressures, temperatures, doors, lights, compressor and PTC, charger, motor**
+  - Status: done · Owner: — · Critical: no · Pair: solo
+  - Depends: M1.70
+  - Goal: one screen with the car drawn from above and its live state (owner request 2026-12-24).
+  - Scope: which of the values are in the 25 received frames, which need another broadcast id and which need a request; then the screen.
+  - Input: M1.70 program; `docs/hardware/vehicle-can.md`.
+  - Done when: a table value → frame or request → evidence level, and an emulator run that shows played values on the screen; an EXP.
+  - Stop: two sessions.
+  - Falsifier: a value listed as received does not change on the screen when its frame is played.
+  - Claims: C-10750–C-10759
+  - Result: EXP-2026-12-24-M1.71-car-view; value table with sources, played states shown (L4 PASS); charger and socket temperature: no public source; meanings open until a car trial
+
+- [x] **M1.72 — Launch control view: acceleration in g, GPS speed, time to 60 and 100 km/h**
+  - Status: done · Owner: — · Critical: no · Pair: solo
+  - Depends: M1.70
+  - Goal: a screen that arms at standstill, starts by itself and stops the clock at 60 and 100 km/h (owner request 2026-12-24).
+  - Scope: speed from the GPS receiver and from the vehicle CAN, acceleration from their change; display only, nothing sent to the car.
+  - Input: M1.70 program; `docs/firmware/gps.md`.
+  - Done when: an emulator run with a played speed ramp gives both times within one GPS period of the ramp's own; an EXP with the resolution stated.
+  - Stop: one session.
+  - Falsifier: the shown time differs from the played ramp by more than one GPS period.
+  - Claims: C-10760–C-10769
+  - Result: EXP-2026-12-24-M1.72-launch-view; 0-60 and 0-100 within 0.04 s of the played ramp (L4 PASS), GPS speed at offset 28
+
 - [ ] **H120 — Three checks that say PASS when nothing was checked (found by running the tools on a clean host)**
   - Status: open · Owner: — · Critical: no · Pair: required
   - Depends: — (serves M5.61 and M5.35: their gates run the card verifier chain on hosts we do not control; rule 17)
