@@ -823,6 +823,18 @@
   - Claims: C-10630–C-10639
   - Result: EXP-2026-12-21-M1.67-rbds-under-eu-skin; micom reports FM as RBDS 0x67 (car symptom reproduced); tools/rbds_eu_skin.py puts the US RBDS_CC in the RDSCC slot with RDS DISPIDs, RDS event names, GetCurrentIntr stub, band getters + NotifyCurrentBand and an Invoke wrapper for RDS-only getters; USA frames are BCD 10 kHz, so no scaling (the first build's x10 was wrong, O11); emulator: EU radio screen titled FM, 98.7 MHz live, presets, Menu/Info, 0 skin errors; bezel TUNE/SEEK does not tune (O14); station name, map pop-up text, AM open; car test open
 
+- [ ] **M1.68 — Vehicle CAN from the card programs: buses, sub-CPU messages, `CAN1:` calls, diagnostic server, and what a card program could add**
+  - Status: in progress · Owner: claude/project-thread-wn6f40 · Critical: no · Pair: solo
+  - Depends: — (owner request 2026-12-24)
+  - Goal: say which CAN buses the ZE0 head unit reaches, which frames the card firmware registers and transmits, and whether a card program could read LeafSpy-class battery data and other diagnostics, as the basis for the owner's choice of further mods.
+  - Precheck: `python3 tools/cerom.py --image-start 0x200200 IMG sections Vehicle.exe` lists the module on the EU 2011 card.
+  - Scope: service-manual wiring and CONSULT lists (read, not committed); static reads of EU 2011 `Vehicle.exe`, `Consult.exe`, `ComfortCC.dll`; leaf-hu-emulator runs with the sub-CPU trace. No program written for the unit, nothing sent to a car, no vendor bytes committed.
+  - Input: EU 2011 card image, anonymous unit flash (`tools/unitflash_anon.py`), neutrinus/leaf-hu-emulator (`-d guest_errors`, `can-rx`, `vcan-rx`), dalathegreat/leaf_can_bus_messages, wbielak-stack/OSM2Leaf `leafmod`.
+  - Done when: an EXP with the registered ID list from an emulator trace compared with the static table, one diagnostic exchange shown on the sub-CPU transmit path, the `CAN1:` control codes with VAs, and the open car test stated; `docs/firmware/can.md` and `docs/firmware/vehicle.md` corrected; claims.
+  - Stop: one session.
+  - Falsifier: the trace registers IDs that differ from the `Vehicle.exe` table, or the unit's diagnostic answers do not pass through the sub-CPU transmit message.
+  - Claims: C-10710–C-10719
+
 - [ ] **H120 — Three checks that say PASS when nothing was checked (found by running the tools on a clean host)**
   - Status: open · Owner: — · Critical: no · Pair: required
   - Depends: — (serves M5.61 and M5.35: their gates run the card verifier chain on hosts we do not control; rule 17)
