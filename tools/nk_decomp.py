@@ -387,7 +387,12 @@ def compressed_files(rom):
 def cmd_files(args) -> int:
     data = Path(args.image).read_bytes()
     rom = cerom.CERom(data, args.image_start)
-    regions = nk_regions(data, args.nk_start)
+    if args.kernel_image:
+        # The ROM (e.g. the unit's NK1) has no runnable nk.exe of the card
+        # layout: take the routine from a card image's build B instead.
+        regions = nk_regions(load_image(args.kernel_image), args.nk_start)
+    else:
+        regions = nk_regions(data, args.nk_start)
     rows, bad = [], 0
     allf = list(rom.files())
     print("# segment %#x: %d files, %d compressed (csize != rsize); kernel nk.exe @ %#x"
@@ -552,6 +557,10 @@ def main(argv=None) -> int:
                            help="read/fill the decode cache (see cache_dir())")
         elif name == "files":
             p.add_argument("--nk-start", type=lambda x: int(x, 0), default=IMAGE_B)
+            p.add_argument("--kernel-image",
+                           help="take nk.exe (at --nk-start) from this card image "
+                                "instead of IMAGE, e.g. to decode the files of "
+                                "firmware/unit-flash/nk1-QY7200ND.bin")
             p.add_argument("--name")
             p.add_argument("--src-skip", type=int, default=0,
                            help="negative control: start the payload N bytes late")
