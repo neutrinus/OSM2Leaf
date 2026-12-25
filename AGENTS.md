@@ -54,9 +54,11 @@ pasted old copy once dropped 42 tasks and 199 claim rows with every check
 green (PR #340).
 
 The old multi-agent organisation (claims by draft PR, the SM/SE/PO/QA/TL role
-cycle, worktrunk worktrees, TL batches) is history: `prompt_*.txt`,
-`dev_process/`, `docs/retro/` and the "How to take a task" section of
-`TODO.md` describe it. Do not follow it for new work.
+cycle, worktrunk worktrees, TL batches) is history. Its role prompts
+(`prompt_*.txt`), role logs (`dev_process/`), retros (`docs/retro/`) and
+`.config/wt.toml` were removed; read them at commit `af5e78a408` when an old record
+cites them. The "How to take a task" section of `TODO.md` is kept only for
+reading old task blocks.
 
 ## Before you search firmware code
 

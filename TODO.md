@@ -6804,7 +6804,8 @@ front has fewer, add the next tasks (see rule 9).
 > **History.** These rules served the multi-agent cycles of November 2026
 > (claims by draft PR, role prompts, worktrees). New work follows the short
 > flow in [AGENTS.md](AGENTS.md) ("How to work"); this section is kept for
-> reading the old records.
+> reading the old records. The role prompts, `dev_process/` logs and
+> `docs/retro/` named in old task blocks are at commit `af5e78a408`.
 
 1. **Pick.** Choose a task with `Status: open` whose `Depends` are all done
    (`[x]` in this file or merged on `main`). Prefer tasks marked
