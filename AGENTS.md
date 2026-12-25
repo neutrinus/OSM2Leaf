@@ -1,144 +1,62 @@
 # AGENTS.md
 
-Research repo for generating Nissan Leaf ZE0 (2011–2012) navigation maps from
-OpenStreetMap. **Research only** — nothing here is validated in a car, and
-hardware access is currently unavailable. All repo content (code, docs,
-commits) is English; conversation may be Polish.
+Research and tools for the Clarion navigation unit of the Nissan Leaf ZE0
+(2011–2012, QY7 unit): EU maps on a US unit, themes, Polish menus and voice,
+and the firmware knowledge behind them. Several of these run in Marek's car
+(see `README.md`); everything else is research. All repo content (code,
+docs, commits) is English; conversation may be Polish.
 
-## Where the truth lives
+## Where the work happens
 
-| Question | File |
+| Work | Repository |
 | --- | --- |
-| Is this fact established? | `docs/research/claims.md` — canonical ledger, trust it over prose |
-| What does this format look like? | `docs/format/*.md` — living pages |
-| What is being done now? | `TODO.md` — the board, rules 1–17, task blocks |
-| Can the firmware read our file? | `docs/research/reader-coverage.md` — 30-row matrix |
-| What was tried and why did it fail? | `docs/experiments/EXP-*.md` — append-only |
+| Unit side: firmware reading, card patches, skins, language, radio, SD lock | this repo |
+| OSM maps (the Poland card, `x08-02` / `x08-03` formats) | [neutrinus/osm2clarion](https://github.com/neutrinus/osm2clarion), fork of albertbm/osm2clarion |
+| Full-system emulation of the unit (QY7, QY8) | [neutrinus/leaf-hu-emulator](https://github.com/neutrinus/leaf-hu-emulator) |
+| Facelift Leaf (AZE0, 2013–2017, QY8 unit) | [drrcastro/OSM2Leaf](https://github.com/drrcastro/OSM2Leaf) — QY8 work continues in that fork |
 
-Evidence flow: `format doc → claim ID → EXP record → tool command`. A claim
-without a reproducible command is a hypothesis; mark it so.
+Map generation and the old `-M ze0` QEMU machine are not developed here any
+more: fix map tools in the osm2clarion fork and emulator issues in the
+leaf-hu-emulator fork. What this repo still knows about QY8 is summarised in
+`README.md` ("Does any of this work on a facelift Leaf?").
 
-## Taking a task (parallel agents)
+## How to work
 
-A normal cycle has ~15 agents on `TODO.md`; a TL batch can run up to 30 tasks
-with ~60 subagents (pairs by default, few solo exceptions — prompt_tl.txt).
-The full rules are in `TODO.md` ("How to take a task"); the ones that get broken:
+One person, a few agents at a time. No claim protocol, no draft-PR
+reservations, no worktree rules.
 
-1. Pick an `open` task whose `Depends` are `done` and whose ID appears in no
-   open PR title. Check this **right before claiming**, not from an old view:
-   `git fetch origin`, read the task line on `origin/main` (not your
-   worktree's copy), and list open PRs (`gh pr list --state open --search
-   "[ID]"`) and the claim blocks in use.
-2. **First commit claims it**: change only your task's line to
-   `Status: in progress · Owner: <branch>` (`tools/board.py claim ID --owner <branch>`), then `git push -u origin <branch>`
-   before any other work, and open a draft PR `[ID] short title`. An unpushed
-   claim is invisible: a claim edited in a worktree exists only on your disk,
-   other agents read `origin` and open PRs. The claim commit holds the claim
-   alone (no task work), and the push and draft PR follow it within a minute
-   of creating the worktree. Read, plan and code only after the draft PR is up.
-3. One task per PR; touch only your task's files, your EXP, your claim rows.
-4. **Last commit**: the work plus `Status: done`, `[x]` and a `Result:` line
-   naming the EXP. `done` requires the task's own `Done when` check to pass —
-   if it did not, the status is `blocked`, never `done`.
-5. **Merge to `main` yourself** (a task is done only when its commits are on
-   `origin/main`), delete the branch, close leftover drafts. Never force-push
-   `main`.
-6. Blocked is a result: `Status: blocked` + a one-line blocker + `Unblock:`
-   naming the task that re-opens it + a negative EXP. When the unblocking task
-   merges, its PR sets you back to `open` (rule 15).
+1. Branch from current `origin/main`, one branch per piece of work.
+2. Do the work; run the checks that touch it (`tools/selftest.py --only
+   <tool>`, `tools/gate.py` before the PR).
+3. Record what you learned (below), then open a PR. Marek reviews and merges.
 
-## Editing `TODO.md` and `claims.md`: use `tools/board.py`
+Where things are written down:
 
-Never rewrite these two files with an editor or a model, and never paste a
-whole copy back after a conflict: PR #340 replaced the last 787 lines of
-`TODO.md` and 324 of `claims.md` with an older copy (42 task blocks and 199
-claim rows gone) and every checker passed. `tools/board.py` changes one
-splice and refuses a write that drops a task or claim ID or moves the line
-count by more than its own edit (H123).
+- `docs/experiments/EXP-YYYY-MM-DD-<topic>-slug.md` — what was tried, how,
+  and what came out, including negative results. Copy `TEMPLATE.md`.
+- `docs/research/claims.md` — the ledger of established facts (claim IDs).
+  A claim is never deleted: mark it `RETRACTED` and add one with
+  `Supersedes: C-xxx`. Take the next free ID with
+  `python3 tools/board.py next-claims`.
+- `docs/format/*.md`, `docs/firmware/*.md`, `docs/hardware/*.md` — living
+  pages; update them when a finding changes them.
+- `TODO.md` — open questions and task history with IDs (M1.68, H162 …). A
+  task ID is optional: name the EXP and PR after one when the work belongs
+  to a task, otherwise just describe the topic.
+- `docs/research/sources.md` (external links) and
+  `docs/research/open-questions.md` (unknowns).
 
-```bash
-python3 tools/board.py claim M9.12 --owner task/m9.12-slug     # rule 2: the claim commit
-python3 tools/board.py done M9.12 --result "EXP-…; 14/14"       # rule 4: [x] + done + Result
-python3 tools/board.py block M9.12 --blocker "…" --unblock M1.2f --result "EXP-… (negative)"
-python3 tools/board.py field M9.12 Note "…"                      # set one field
-python3 tools/board.py next-id M9 && python3 tools/board.py next-claims
-python3 tools/board.py add-task new-task.md                      # appended to its stream
-python3 tools/board.py add-claims --section "M9.12 — …" --create --file rows.md
-python3 tools/board.py claim-status C-2149 RETRACTED
-python3 tools/board.py archive M1.2e M3.19 --to docs/research/todo-history-YYYY-MM-DD.md
-python3 tools/board.py lost --base origin/main                   # before every push: exit 0
-```
+`TODO.md` and `claims.md` are large: change them with `tools/board.py`
+(`add-task`, `done`, `field`, `add-claims`, `claim-status`, `next-id`), not by
+rewriting the file, and on a merge conflict run
+`python3 tools/board.py resolve <file>` instead of editing the markers. A
+pasted old copy once dropped 42 tasks and 199 claim rows with every check
+green (PR #340).
 
-On a rebase or merge conflict in either file, do **not** edit the markers by
-hand: `python3 tools/board.py resolve TODO.md` (and the same for
-`docs/research/claims.md`) merges task blocks and claim rows by ID from the
-three index stages, keeps both sides' additions, and leaves only a unit both
-sides changed in conflict markers (exit 1). Then `git add` and run
-`todo_check.py`/`claims_check.py`. Prose sections (rules, Priorities) may still
-be edited normally; `--dry-run` prints the diff of any command.
-
-## Worktrees (worktrunk)
-
-Parallel agents never share a checkout. Every task runs in its own git
-worktree on its own branch, managed with [worktrunk](https://worktrunk.dev)
-(`wt`, install: `cargo install worktrunk` or `brew install worktrunk`).
-Commands below are from the worktrunk docs (v0.82); `wt <cmd> --help` is
-authoritative if they drift.
-
-- **One task = one worktree = one branch = one draft PR.** The primary
-  checkout stays on `main`: nobody commits there, and it is the source the
-  `pre-start` hook links `archive/` from. Never `git checkout` another branch
-  inside someone else's worktree.
-- **Pair mode:** the driver creates the worktree; the navigator works in the
-  *same* worktree read-only (git refuses one branch in two worktrees). The
-  navigator may run checks there but never commits, edits or writes golden
-  files.
-- **Create** (after `git fetch`; base on `origin/main`, because a bare
-  `--create` branches from the local `main`, which may be stale):
-
-  ```bash
-  git fetch origin
-  B=task/m9.35-sec1-load-model            # task/<id-lowercase>-<slug>
-  wt switch --create "$B" --base origin/main --no-cd --yes
-  cd "$(git worktree list --porcelain | awk -v b="refs/heads/$B" \
-        '/^worktree /{p=substr($0,10)} $0=="branch "b{print p}')"
-  ```
-
-  `--no-cd`: an agent's shell has no `wt` shell integration, so `cd` to the
-  path yourself (above) and use absolute paths. `--yes` approves the
-  project hook in `.config/wt.toml` without a prompt. The branch has no
-  upstream yet; the claim push (`git push -u origin "$B"`, rule 2 above)
-  sets it. Make the claim commit and push it **immediately** after
-  `wt switch --create`, before anything else in the worktree: until it is
-  pushed with a draft PR, nobody can see the task is taken. The default path is `../OSM2Leaf.<branch-sanitized>`, outside the
-  repo.
-- **`archive/` in the worktree:** the `pre-start` hook symlinks every file
-  of the primary checkout's `archive/` into the new worktree, so `gate.py`
-  and `selftest.py` see `head256.img` and do not SKIP. Check with
-  `ls -l archive/` before you quote a gate result. Without `wt`, use
-  `git worktree add -b "$B" ../OSM2Leaf."${B//\//-}" origin/main` and
-  create the same links by hand.
-- **Find work in progress:** `wt list` (branches, worktrees, ahead/behind,
-  dirty state). It does not replace the claim: the draft PR `[ID]` and the
-  `Owner:` line are still the only claim other agents see.
-- **Remove only after merge.** When the task's commits are on `origin/main`
-  and the PR is merged: `wt remove "$B"` from the primary checkout (deletes
-  the worktree and the local branch once it is integrated). Removing a
-  worktree before the push and merge has cost work (TL log 2026-11-09).
-  An abandoned claim (ghost claim, see prompt_tl.txt): close the PR,
-  then `wt remove -D "$B"`. `wt step prune --dry-run` lists merged
-  worktrees older than a day; `wt step prune` removes them (it skips dirty
-  ones).
-- **Do not use `wt merge`, `wt step push` or `wt step commit`.** Merges go
-  through the PR after `gh pr checks` (TL prompt); commits follow
-  "Commit style" below.
-- **Claude Code subagents** with `isolation: "worktree"` create detached
-  trees under `.claude/worktrees/` (30+ stale ones were found, SM log
-  2026-11-13). Prefer an explicit `wt switch --create` per task. If you use
-  `isolation`, install the worktrunk plugin first (`wt config plugins claude
-  install`), which routes it through `wt switch --create` / `wt remove`;
-  it branches from the local default branch, so fast-forward the primary
-  `main` (`git pull --ff-only`) before spawning.
+The old multi-agent organisation (claims by draft PR, the SM/SE/PO/QA/TL role
+cycle, worktrunk worktrees, TL batches) is history: `prompt_*.txt`,
+`dev_process/`, `docs/retro/` and the "How to take a task" section of
+`TODO.md` describe it. Do not follow it for new work.
 
 ## Before you search firmware code
 
@@ -179,7 +97,7 @@ not runs that touch IAT/BSS addresses. Verified decompressor entries
 ## Commands
 
 Vendor images are **not** required for most work, and "no image on this
-machine" is never a blocker (rule 11): `https://files.viaaq.eu/sd-images/`
+machine" is never a blocker: `https://files.viaaq.eu/sd-images/`
 serves the EU 2011, US 2011 and 2014/2016 images (7.4–7.5 GB each; `curl -r
 0-268435455` gets the 256 MiB firmware head in about a minute).
 
@@ -192,8 +110,7 @@ python3 tools/realcheck.py IMG256         # pinned checks on real bytes (exit 2 
 python3 tools/l3check.py --build-corpus   # L3 rung; exit 3 = nothing runnable, never a pass
 ```
 
-`tools/gate.py` is the standing gate the TL/QA roles run: it runs
-`selftest.py`, `claims_check.py --strict --count-check`, `todo_check.py` and
+`tools/gate.py` runs `selftest.py`, `claims_check.py --strict --count-check`, `todo_check.py` and
 `fn_audit.py --corpus … --overlay …` in one fixed order and prints one
 `PASS/FAIL/SKIP (reason)` table (plus `--json`). **A SKIP is never a pass**: it
 exits 0 only when every *runnable* gate passed, and a missing
@@ -328,22 +245,15 @@ read only by `MapUpdate.exe`, not by `Navi.exe` at boot.
 
 ## Evidence and retraction
 
-- New experiment: copy `docs/experiments/TEMPLATE.md`, name
-  `EXP-YYYY-MM-DD-<TASK>-slug.md`. Record sample SHA-256, runnable commands,
+- An EXP records sample SHA-256, runnable commands,
   controls (positive and negative), the counted corpus, and the falsifier —
   then observations, then interpretation. Never mix the two.
-- A claim is never deleted: mark `RETRACTED` (keep the ID) and add a new claim
-  with `Supersedes: C-xxx`.
-- External links → `docs/research/sources.md`; unknowns →
-  `docs/research/open-questions.md`; loose threads → `TODO.md`.
 - Negative results are first-class; a negative without a positive control is
   not a result.
-- Rule 13: a generated format is *confirmed* only when its firmware reader has
-  a VA in `docs/format/`, and *accepted* only when an L3 run (firmware fragment
-  harness) or L4 run (full-system emulator, M8) reads our file. L5 (car/bench)
-  remains the final acceptance oracle when hardware is available. Level mapping
-  (2026-11-09): before 2026-11-09 L4=car/bench, L5=full-system emulator; after
-  2026-11-09 L4=full-system emulator, L5=car/bench. See `feedback-loop.md`.
+- Levels of acceptance: L3 = a firmware function run against our file, L4 =
+  a full boot in the emulator, L5 = in the car. Say which level a result
+  reached; the car is the final check. (Records before 2026-11-09 swap L4 and
+  L5; see `feedback-loop.md`.)
 
 ## Data, license, safety
 
