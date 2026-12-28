@@ -2,8 +2,8 @@
 
 Static map of what reaches the SH-4 from the vehicle and what the drive
 computer shows: the signal table, the consumers, and the drive-computer
-formulas. Read-only knowledge (M1.43); nothing here is sent to a car and
-nothing was run on hardware.
+formulas. Read-only knowledge (M1.43, table and setting requests extended by
+M1.68); nothing here is sent to a car and nothing was run on hardware.
 
 Status tags: **VERIFIED** (a command reproduces it), **OBSERVED** (seen in
 strings/assembly, not executed), **HYPOTHESIS** (a reading, not proven).
@@ -16,7 +16,7 @@ fitted deltas. SH-4 code is little-endian.
 | Module | ROM | Code (bytes) | Role |
 | --- | --- | --- | --- |
 | `CAN.dll` | B (`0x3e00200`) | 91 666 | CAN stream driver; opens `UAT3:` (C-6413/C-6416) and runs the `MCAN`/`VCAN` managers |
-| `Vehicle.exe` | A | 405 386 | VCAN message dispatcher: subscribes to 17 vehicle frames, keeps the backups and the logging key strings |
+| `Vehicle.exe` | A | 405 386 | VCAN message dispatcher: registers 22 receive ids, 3 cyclic transmit frames and 2 request channels (17 of the frames have a name string), keeps the backups and the logging key strings |
 | `VehicleCCWrapper.dll` | A | 5 437 | IPC shim `VCL_WRAP_*` between the CC screens and `Vehicle.exe` |
 | `VehicleMainCC.dll` | A | 28 442 | vehicle settings screen (COM control) |
 | `DriveComputerCC.dll` | A | 65 020 | drive computer: electric economy, reachable distance, consumption, trip |
@@ -42,7 +42,7 @@ do).
 
 ## 3. Signal table
 
-`Vehicle.exe` subscribes to 17 vehicle frames through
+`Vehicle.exe` has name strings for 17 vehicle frames, handled through
 `VPRB_CallbackVcanMgr`; the id/name list is the block of `"N - NAME [0xID]"`
 strings at VAs `0x02217f`…`0x0223ff` (sec0). The per-frame `Set …` handlers
 below map a payload field to a named value. **Id and name** are VERIFIED (the
@@ -74,6 +74,13 @@ from the property tables; no call was executed).
 | `0x5EB` | `VCM_ChargeHistoryData1` | `Charge_Data_No`, `Charge_Execution_Counter`, `Charge_Cycle_Counter`, `Charge_History_Data1…8` | raw (charging history) | `EvNoticeCC` charge history |
 | `0x60D` | `BCM_GeneralStatus7` | `FlashingIndicatorStatus`, `LowBeamStatus`, `HighBeamStatus`, `RearDefrostStatus` | flag | `ComfortCC`, lamps |
 | `0x625` | `USM_GeneralStatus` | ultrasonic / proximity status | raw | `Vehicle.exe` |
+
+**Registered but unnamed (M1.68).** The registration table at `0x00074600`
+(`tools/vcan_reg.py table`) also holds receive ids `0x2DE`, `0x50A`, `0x5E3`,
+`0x5F8`, `0x5F9`, the cyclic transmit frames `0x5FA`, `0x5FB`, `0x5FC` (every
+500 ms) and two request channels, `0x71D`/`0x72D` and `0x71E`/`0x72E` (§5).
+`Consult.exe` adds `0x747`. The contents of the unnamed frames are not
+decoded. An emulator run registers exactly these 25 receive ids (C-10712).
 
 **Done-when tally (honest):** 10 of the 17 frames carry a unit/flag/enum — the
 scaled `0x280` (km/h) and `0x5C5` (km/m), the temperature `0x54A` (°C/°F), the
@@ -184,6 +191,29 @@ pending an execution check (L3/L4).
   `IsLightOffDelay`, `LightOffDelay`, `IsWiperInterval`, `WiperInterval`;
   inputs `0x60D` (`FlashingIndicatorStatus`, `HighBeamStatus`…) and `0x35D`
   (`FrontWipingRequest`).
+- The Comfort settings are diagnostic requests of `Vehicle.exe` to two control
+  units, not signals of the table in §3 (M1.68, C-10719, C-10720, static):
+  `10 C0`/`10 81` session, `3B 00`…`3B 80` "which identifiers do you support",
+  `21 07`/`21 01` read, `3B <id> <value>` write. A bit in the unit's own
+  answer decides whether an item is supported:
+
+  | Item | Unit (request/answer id) | Identifier |
+  | --- | --- | --- |
+  | Selective Door Unlock | BCM `0x71E`/`0x72E`, or "SMART" `0x71D`/`0x72D` | `02`, `06` |
+  | Auto Interior Illumination | BCM | `10` |
+  | Light Sensitivity | BCM | `37` |
+  | Light Off Delay | BCM | `39` |
+  | Speed Sensing Wiper | BCM | `47` |
+  | Intelligent Key Lock/Unlock | "SMART" | `12` |
+  | IT-Reset | both | `1F` |
+
+  The dialogue starts when the car sends `0x50A` with bit 4 of byte 1 set
+  (C-10730). With `tools/comfort_bcm.py` playing the two units in the emulator
+  the factory page shows and writes five items and the reset (C-10731). Light
+  Off Delay stays hidden on an EU card: its flag is cleared at `0x00048ff2`
+  and the EU skin has no row for it; the US card has the row (C-10732) but
+  none for the two door-lock items (C-10733). `tools/leafdash/` sets it on an
+  EU card through the factory dialogue (C-10745); steps and times: C-10746.
 - `EvTimerCC.dll` charge/climate timer: properties `StartTime`, `WeekInfo`,
   `EndTime`, `StopCapacity` (notification names `NotifyChargeUpdateStartTime`,
   `…WeekInfo`, `…EndTime`, `…StopCapacity`).
@@ -196,10 +226,17 @@ pending an execution check (L3/L4).
   (`fn 0x02518f58`), not just a UI edit.
 - The display clamp `99.9` (`0x02519148`) and the divide/multiply in
   `fn 0x02518f58` are constants — a data/code patch, not a screen setting.
-- Decoding a new CAN frame is a `Vehicle.exe` change: it hard-codes the 17
-  ids at `0x02217f`…`0x0223ff` and one `Set …` handler per field; the wire
-  itself is decoded by the VCAN microcontroller (C-6416), so a new frame must
-  be enabled there first.
+- Receiving a new CAN frame is a card change: the ids are a table in
+  `Vehicle.exe`, sent to the VCAN microcontroller at each start (C-10712), and
+  a separate card program can register its own ids on `CAN1:`
+  ([`can.md`](can.md) §7). Whether the real microcontroller accepts an id
+  outside the stock set is not tested. Correction (M1.68): this page used to
+  say that a frame must first be enabled in the microcontroller.
+- `tools/ze0_comfort.py` shows Comfort items that the car does not report and
+  sends their writes (C-10734). The control unit has then already answered
+  that it does not support the identifier, so a refusal is likely; it leaves
+  the setting as it was and stops writes to that unit until the next start
+  (C-10735).
 
 ## 7. Differences between builds
 

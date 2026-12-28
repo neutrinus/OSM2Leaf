@@ -25,6 +25,8 @@ note about what they contain and how reliable they are.
 | --- | --- | --- | --- |
 | <https://github.com/developerfromjokela/leafsdtools> | Community tooling for reading/unlocking/updating Nissan Leaf map SD cards | reference | Retained; not re-opened 2026-11-05. Link only; do not copy code. |
 | <https://github.com/developerfromjokela/leafsdtools/wiki/Updating-Map-Data> | Step-by-step map update instructions and screenshots | HYPOTHESIS | Checked 2026-11-05: reachable; last edited 2025-11-02, 4 revisions. Workflow: delete everything except `VER_INFO`, copy new files except `VER_INFO`, then re-lock the SD. Links to `files.viaaq.eu/maps/`. Warns that cross-region swaps are untested and "most likely won't work". The page text does not name `TFTBL001`; only its screenshot shows a directory tree. |
+| <https://github.com/dalathegreat/leaf_can_bus_messages> | DBC files and diagnostic addresses for Leaf CAN buses (ZE0/AZE0/ZE1) | HYPOTHESIS | Checked 2026-12-24 at 6eca0f8 (M1.68). Community reverse engineering; the car-CAN file is for a later car. |
+| <https://github.com/wbielak-stack/OSM2Leaf> | Fork with `leafmod`, native programs for the 2011 unit (battery screen, CAN logger, network) | reference | Checked 2026-12-24 at 9efdb8c, `leafmod` 0.6.0, firmware X210ECNI.181 (M1.68). |
 
 ## Map images
 

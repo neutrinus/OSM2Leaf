@@ -144,6 +144,7 @@ assembler (the cause of the M8.H31 negative).
 6. That task builds `OBJ_GpsInfo` in function `0x00497aa0` (call to
    `OBJ_GpsInfo_write` at `0x00497c64`): latitude and longitude × 30.72
    (the double at `0x00497c9c`), i.e. 1/60000° → 1/512″.
+   Offset 28 of the 44-byte object is the speed, 32 bits, 0.1 km/h (C-10761).
 
 The record decoded by `Navi.exe` `0x003a345c` (EU `0x003752e8`, the
 function M8.H29 named as the fix decoder) is the 36-byte dead-reckoning

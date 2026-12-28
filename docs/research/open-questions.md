@@ -78,7 +78,9 @@ claim.
 | Does `HCXCmp` compress map payloads? | C-065 | No; map payloads are plain zlib. |
 | Can `.cmp` files and tiles round-trip byte-identically? | C-190, C-191, C-251 | Preserved streams; zlib 1.3.1 settings; all five target tiles. |
 | Are there per-file or per-card checksums? | C-038, C-147, C-162 | None; only zlib Adler-32 per chunk. `SUM4`/updater sums are reproduced (C-160/C-161). |
+| What makes `Vehicle.exe` start the Comfort setting dialogue with the BCM? (OQ-46) | C-10730 | Frame `0x50A` with bit 4 of byte 1 set, passed on by `Consult.exe`. |
 | What are the repeated pre-partition firmware copies? | C-062, C-089, C-093 | Five segments, three builds (A/A, B/B, C); slot selection stays in OQ-08. |
 | What are the `RDSTM001`/`LCTBL001` file roles? | C-100–C-105, C-285 | LCTBL is the name database; RDSTM is binary and has no zlib. |
 | How are coordinates encoded across files? | C-111, C-150, C-155 | One formula covers `COORD001`, `ADDRE` and `POINT` ids. |
 | OQ-44 | What language does each `0x18c` code in `MMAIN001`/`BICON001` name, and which `SPEECH/` set does it select? | firmware | PARTLY ANSWERED | now | M4.38: codes are Navi.exe `sdl_com_hdl_get_lang` values; 13 of the 18 distinct card codes named (table holds `01`–`0f`, `15`, `16`); `14 17 18 19 1a` have no row in four builds | The Navi.exe reader of `0x18c` (traced read or the `05`→`3f` mutation); an anchor for `14 17 18 19 1a`. | C-3760–C-3769; EXP-2026-11-19-M4.38-lang-code-table |
+| OQ-45 | Does the real vehicle-CAN sub-CPU pass and send ids outside the stock set (`0x7BB`, `0x79B`), and does VCM answer the head unit as it answers the OBD connector? | hardware | UNKNOWN | deferred | hardware | One `02 21 01` read at standstill from a card program, with the answer saved to the card. | C-10721; EXP-2026-12-24-M1.68 |
